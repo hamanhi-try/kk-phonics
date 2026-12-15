@@ -193,9 +193,12 @@
 
       <!-- 單字快速選擇列 -->
       <div class="bg-white/90 rounded-3xl p-3 border-2 border-amber-200 shadow-sm">
-        <div class="flex items-center justify-between px-1 mb-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1 mb-2">
           <span class="text-xs font-bold text-slate-500">選擇要學習的單字（共 <span id="totalWordCount">5</span> 個）</span>
-          <span class="text-xs font-bold text-amber-600" id="learnProgressText">第 1 / 5 個</span>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-300" id="spokenStarsText">口說集星 0 / 5 ⭐</span>
+            <span class="text-xs font-bold text-amber-600" id="learnProgressText">第 1 / 5 個</span>
+          </div>
         </div>
         <div id="wordSelectorBar" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
           <!-- JS 動態產生單字膠囊按鈕 -->
@@ -283,28 +286,43 @@
           </div>
         </div>
 
-        <!-- 超簡單例句點讀區 -->
-        <div class="mt-2 rounded-3xl bg-amber-50 border-2 border-amber-200 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div class="space-y-1 flex-1">
-            <div class="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-700 bg-amber-200/70 px-2.5 py-0.5 rounded-full">
-              <span>💬</span>
-              <span>生活短例句</span>
+        <!-- 超簡單例句點讀與跟讀區 -->
+        <div class="mt-2 rounded-3xl bg-amber-50 border-2 border-amber-200 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="space-y-1 flex-1">
+              <div class="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-700 bg-amber-200/70 px-2.5 py-0.5 rounded-full">
+                <span>💬</span>
+                <span>生活短例句</span>
+              </div>
+              <p id="learnSentenceEn" class="text-xl sm:text-2xl font-bold text-slate-800 leading-snug pt-1">
+                I like sweet guava.
+              </p>
+              <p id="learnSentenceZh" class="text-base sm:text-lg font-medium text-slate-600">
+                我喜歡吃甜甜的芭樂。
+              </p>
             </div>
-            <p id="learnSentenceEn" class="text-xl sm:text-2xl font-bold text-slate-800 leading-snug pt-1">
-              I like sweet guava.
-            </p>
-            <p id="learnSentenceZh" class="text-base sm:text-lg font-medium text-slate-600">
-              我喜歡吃甜甜的芭樂。
-            </p>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
+              <button
+                id="speakSentenceBtn"
+                type="button"
+                class="btn-3d px-4 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-black text-base border-b-4 border-sky-700 flex items-center justify-center gap-1.5"
+              >
+                <span class="text-xl">🗣️</span>
+                <span>朗讀例句</span>
+              </button>
+              <button
+                id="practiceSentenceBtn"
+                type="button"
+                title="按住或點一下唸出整句英文例句"
+                class="btn-3d hold-mic-btn px-4 py-3 rounded-2xl bg-gradient-to-b from-rose-400 to-pink-600 hover:from-rose-500 hover:to-pink-700 text-white font-black text-base border-b-4 border-pink-800 flex items-center justify-center gap-1.5"
+              >
+                <span id="practiceSentenceIcon" class="text-xl">🎙️</span>
+                <span id="practiceSentenceLabel">唸例句</span>
+              </button>
+            </div>
           </div>
-          <button
-            id="speakSentenceBtn"
-            type="button"
-            class="btn-3d w-full sm:w-auto shrink-0 px-5 py-3.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-black text-base sm:text-lg border-b-4 border-sky-700 flex items-center justify-center gap-2"
-          >
-            <span class="text-xl">🗣️</span>
-            <span>朗讀例句</span>
-          </button>
+          <!-- 例句跟讀即時回饋區（預設隱藏） -->
+          <div id="sentenceFeedbackBox" class="hidden rounded-2xl p-3.5 sm:p-4 transition-all"></div>
         </div>
 
         <!-- 上一個 / 下一個 切換按鈕 -->
@@ -509,37 +527,83 @@
 
       <!-- Modal 內容 -->
       <div class="p-5 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-        <!-- 方法一：直接輸入英文單字，AI 自動建立 -->
+        <!-- 方法一：輸入英文單字，一鍵複製 AI 提示詞 或 自訂 API Key 自動建立 -->
         <div class="rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-200 p-4 sm:p-5 space-y-3">
           <div class="flex items-center gap-2">
             <span class="text-xl">🪄</span>
             <h4 class="font-black text-emerald-800 text-base sm:text-lg">
-              輸入英文單字，自動建立點讀卡！
+              輸入英文單字，快速建立點讀卡！
             </h4>
           </div>
           <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            直接輸入單字（可一次輸入多個，用逗號隔開），會自動產生 KK 音標、音節、字母拆解、發音秘訣與例句：
+            輸入想學的單字（可用逗號隔開）：可直接<strong>免費複製 AI 提示詞</strong>貼給 ChatGPT／Gemini 產出 JSON，或在下方設定自己的 Gemini API Key 一鍵自動建立。
           </p>
+          <input
+            id="quickWordInput"
+            type="text"
+            placeholder="例如：apple 或 apple, cat, school, eight"
+            class="w-full px-4 py-3 rounded-2xl border-2 border-emerald-300 focus:border-emerald-500 focus:outline-none bg-white text-base sm:text-lg font-bold text-slate-800"
+          />
           <div class="flex flex-col sm:flex-row gap-2.5">
-            <input
-              id="quickWordInput"
-              type="text"
-              placeholder="例如：apple 或 apple, cat, school"
-              class="flex-1 px-4 py-3 rounded-2xl border-2 border-emerald-300 focus:border-emerald-500 focus:outline-none bg-white text-base sm:text-lg font-bold text-slate-800"
-            />
+            <button
+              id="copyAiPromptBtn"
+              type="button"
+              class="btn-3d flex-1 px-4 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-black text-sm sm:text-base border-b-4 border-sky-700 inline-flex items-center justify-center gap-1.5"
+            >
+              <span>📋</span>
+              <span>一鍵複製 AI 提示詞（免費免設定）</span>
+            </button>
             <button
               id="aiGenerateWordBtn"
               type="button"
-              class="btn-3d shrink-0 px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-300 disabled:border-slate-400 text-white font-black text-base border-b-4 border-emerald-700 inline-flex items-center justify-center gap-2"
+              class="btn-3d flex-1 px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-300 disabled:border-slate-400 text-white font-black text-sm sm:text-base border-b-4 border-emerald-700 inline-flex items-center justify-center gap-1.5"
             >
-              <span id="aiGenerateBtnText">✨ 自動建立並加入</span>
+              <span id="aiGenerateBtnText">✨ 用 API Key 自動建立</span>
             </button>
           </div>
           <p id="aiStatusMsg" class="hidden text-sm font-bold"></p>
+
+          <!-- 可折疊：本機自訂 Gemini API Key -->
+          <details id="apiKeyDetails" class="rounded-2xl bg-white/80 border border-emerald-200 p-3">
+            <summary class="cursor-pointer font-bold text-emerald-800 text-xs sm:text-sm select-none flex items-center justify-between">
+              <span>🔑 進階：設定自己的 Gemini API Key（僅存於本機瀏覽器）</span>
+              <span id="apiKeyStatusBadge" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">未設定</span>
+            </summary>
+            <div class="mt-3 space-y-2.5">
+              <p class="text-xs text-slate-500 leading-relaxed">
+                金鑰只會安全保存在你這台裝置的瀏覽器（localStorage），不會上傳或公開。可至 Google AI Studio 免費申請。
+              </p>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="geminiApiKeyInput"
+                  type="password"
+                  autocomplete="off"
+                  placeholder="貼上你的 Gemini API Key（AIza...）"
+                  class="flex-1 px-3.5 py-2 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-mono bg-white"
+                />
+                <div class="flex gap-2">
+                  <button
+                    id="saveApiKeyBtn"
+                    type="button"
+                    class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm"
+                  >
+                    💾 儲存
+                  </button>
+                  <button
+                    id="clearApiKeyBtn"
+                    type="button"
+                    class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs sm:text-sm"
+                  >
+                    清除
+                  </button>
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
 
         <!-- 方法二：進階手動貼上 JSON 匯入（預設收合） -->
-        <details class="rounded-2xl border-2 border-slate-200 bg-slate-50/60 p-3.5 sm:p-4">
+        <details id="jsonImportDetails" class="rounded-2xl border-2 border-slate-200 bg-slate-50/60 p-3.5 sm:p-4">
           <summary class="cursor-pointer font-bold text-slate-600 hover:text-slate-800 text-sm sm:text-base select-none">
             📥 進階功能：手動貼上 JSON 匯入／覆蓋單字庫
           </summary>
@@ -600,19 +664,28 @@
           </div>
         </details>
 
-        <!-- 現有單字列表與刪除 / 重置 -->
+        <!-- 現有單字列表與匯出 / 刪除 / 重置 -->
         <div class="pt-4 border-t-2 border-slate-100 space-y-3">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <h4 class="font-black text-slate-700 text-sm sm:text-base">
               目前單字庫（<span id="modalWordCount">5</span> 個）
             </h4>
-            <button
-              id="resetDefaultBtn"
-              type="button"
-              class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs sm:text-sm"
-            >
-              ♻️ 還原預設 5 個單字
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                id="exportWordsBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-xs sm:text-sm"
+              >
+                📤 複製匯出單字庫
+              </button>
+              <button
+                id="resetDefaultBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs sm:text-sm"
+              >
+                ♻️ 還原預設 5 個單字
+              </button>
+            </div>
           </div>
           <div id="modalWordList" class="flex flex-wrap gap-2">
             <!-- JS 動態列出可刪除的單字 -->
@@ -637,6 +710,8 @@
      * ============================================================
      */
     const STORAGE_KEY = 'tw_kk_phonics_words_v1';
+    const SPOKEN_STARS_KEY = 'tw_kk_spoken_stars_v1';
+    const GEMINI_API_KEY_STORAGE = 'tw_kk_gemini_api_key_v1';
 
     const DEFAULT_WORDS = [
       {
@@ -753,6 +828,7 @@
      */
     const state = {
       words: [],
+      spokenMastered: new Set(),
       currentTab: 'learn',
       learnIndex: 0,
       selectedChunkIndex: 0,
@@ -772,7 +848,7 @@
 
     /**
      * ============================================================
-     * 3. localStorage 存取單字庫
+     * 3. localStorage 存取單字庫、口說集星與本機 API Key
      * ============================================================
      */
     function loadWordsFromStorage() {
@@ -796,6 +872,51 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state.words));
       } catch (err) {
         console.warn('儲存單字庫到瀏覽器失敗：', err);
+      }
+    }
+
+    function loadSpokenStarsFromStorage() {
+      try {
+        const saved = localStorage.getItem(SPOKEN_STARS_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            state.spokenMastered = new Set(parsed.map(w => String(w).toLowerCase()));
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('讀取口說集星紀錄失敗：', err);
+      }
+      state.spokenMastered = new Set();
+    }
+
+    function saveSpokenStarsToStorage() {
+      try {
+        localStorage.setItem(SPOKEN_STARS_KEY, JSON.stringify([...state.spokenMastered]));
+      } catch (err) {
+        console.warn('儲存口說集星紀錄失敗：', err);
+      }
+    }
+
+    function getSavedGeminiApiKey() {
+      try {
+        return (localStorage.getItem(GEMINI_API_KEY_STORAGE) || '').trim();
+      } catch (err) {
+        return '';
+      }
+    }
+
+    function saveGeminiApiKey(key) {
+      try {
+        const cleaned = (key || '').trim();
+        if (cleaned) {
+          localStorage.setItem(GEMINI_API_KEY_STORAGE, cleaned);
+        } else {
+          localStorage.removeItem(GEMINI_API_KEY_STORAGE);
+        }
+      } catch (err) {
+        console.warn('儲存本機 API Key 失敗：', err);
       }
     }
 
@@ -926,6 +1047,7 @@
       'ɛ': 'single_e',            // KK /ɛ/ (如 bed /bɛd/)
       'æ': 'single_ae',           // KK /æ/ (如 cat /kæt/)
       'ɑ': 'single_a',            // KK /ɑ/ (如 hot /hɑt/)
+      'ɒ': 'single_a',            // 英式 IPA /ɒ/ 容錯對應美式 /ɑ/
       'a': 'single_a',
       'ɔ': 'single_c_backwards',  // KK /ɔ/ (如 dog /dɔg/)
       'o': 'single_ou',           // KK /o/ = IPA /oʊ/ (如 go /go/)
@@ -933,6 +1055,7 @@
       'ʊ': 'single_u_short',      // KK /ʊ/ (如 book /bʊk/)
       'u': 'single_u',            // KK /u/ (如 blue /blu/)
       'ʌ': 'single_v_upsidedown', // KK /ʌ/ (如 cup /kʌp/)
+      'ɐ': 'single_v_upsidedown', // IPA /ɐ/ 容錯對應 /ʌ/
       'ə': 'single_shwua',        // KK /ə/ (如 banana /bəˈnænə/)
       'ɝ': 'single_er_stressed',  // KK /ɝ/ (如 bird /bɝd/)
       'ɜr': 'single_er_stressed',
@@ -1031,12 +1154,65 @@
     }
 
     const phonemeAudioCache = {};
+    const phonemeBufferCache = {};
     let activePhonemeAudio = null;
+    let activeWebAudioSources = [];
+    let activePhonemeEndTimer = null;
     let activePhonemeBtn = null;
     let phonemePlaybackToken = 0;
 
+    function getSharedAudioContext() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      if (!audioCtx) audioCtx = new AudioContextClass();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function base64ToArrayBuffer(base64) {
+      const binary = atob(base64);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes.buffer;
+    }
+
+    async function getDecodedPhonemeBuffer(ctx, audioKey) {
+      if (phonemeBufferCache[audioKey]) return phonemeBufferCache[audioKey];
+      const b64 = KK_AUDIO_BASE64[audioKey];
+      if (!b64) return null;
+      const rawBuf = base64ToArrayBuffer(b64);
+      const decoded = await new Promise((resolve, reject) => {
+        const maybePromise = ctx.decodeAudioData(rawBuf, resolve, reject);
+        if (maybePromise && typeof maybePromise.then === 'function') {
+          maybePromise.then(resolve, reject);
+        }
+      });
+      phonemeBufferCache[audioKey] = decoded;
+      return decoded;
+    }
+
     function stopPhonemeAudio() {
       phonemePlaybackToken += 1;
+      clearTimeout(activePhonemeEndTimer);
+      activePhonemeEndTimer = null;
+
+      if (activeWebAudioSources.length > 0) {
+        activeWebAudioSources.forEach(src => {
+          try {
+            src.stop();
+            src.disconnect();
+          } catch (err) {
+            // 忽略已結束音源的例外
+          }
+        });
+        activeWebAudioSources = [];
+      }
+
       if (activePhonemeAudio) {
         try {
           activePhonemeAudio.onended = null;
@@ -1071,6 +1247,46 @@
       return phonemeAudioCache[audioKey];
     }
 
+    // 複合音標（2 個以上單音）優先使用 Web Audio API 排程無縫串播，避免 iOS Safari 擋掉第 2 段 Audio
+    async function playMultiPhonemeViaWebAudio(audioKeys, token, onFallback) {
+      const ctx = getSharedAudioContext();
+      if (!ctx) return false;
+      try {
+        const buffers = await Promise.all(audioKeys.map(k => getDecodedPhonemeBuffer(ctx, k)));
+        if (token !== phonemePlaybackToken) return true;
+        if (buffers.some(b => !b)) return false;
+
+        // Web Audio 調速會略微影響音高，複合音採溫和調速保持自然度
+        const rate = state.speechRate <= 0.5 ? 0.9 : state.speechRate <= 0.7 ? 0.95 : 1.0;
+        let scheduleAt = ctx.currentTime + 0.01;
+        const startAt = scheduleAt;
+
+        buffers.forEach(buf => {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.playbackRate.value = rate;
+          src.connect(ctx.destination);
+          src.start(scheduleAt);
+          activeWebAudioSources.push(src);
+          scheduleAt += Math.max(0.08, buf.duration / rate - 0.04);
+        });
+
+        const totalMs = Math.max(150, Math.ceil((scheduleAt - startAt) * 1000) + 60);
+        activePhonemeEndTimer = setTimeout(() => {
+          if (token !== phonemePlaybackToken) return;
+          activeWebAudioSources = [];
+          if (activePhonemeBtn) {
+            activePhonemeBtn.classList.remove('speaking-pulse');
+            activePhonemeBtn = null;
+          }
+        }, totalMs);
+
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
     function playPhonemeAudioSequence(audioKeys, triggerBtn = null, onFallback = null) {
       stopPhonemeAudio();
       if (speechRecState.isListening) stopSpeechPractice(true);
@@ -1088,7 +1304,7 @@
         triggerBtn.classList.add('speaking-pulse');
       }
 
-      const playStep = idx => {
+      const playHtmlAudioStep = idx => {
         if (token !== phonemePlaybackToken) return;
         if (idx >= audioKeys.length) {
           if (activePhonemeBtn) {
@@ -1121,7 +1337,7 @@
 
         audio.onended = () => {
           if (token !== phonemePlaybackToken) return;
-          playStep(idx + 1);
+          playHtmlAudioStep(idx + 1);
         };
         audio.onerror = () => {
           if (token !== phonemePlaybackToken) return;
@@ -1139,7 +1355,17 @@
         }
       };
 
-      playStep(0);
+      // 多段複合音（如 /kw/、/ks/）優先走 Web Audio API 避開 iOS Safari 連播限制
+      if (audioKeys.length > 1) {
+        playMultiPhonemeViaWebAudio(audioKeys, token, onFallback).then(ok => {
+          if (!ok && token === phonemePlaybackToken) {
+            playHtmlAudioStep(0);
+          }
+        });
+        return;
+      }
+
+      playHtmlAudioStep(0);
     }
 
     // 備援用：當遇到音檔庫以外的自訂符號時，降級使用 Web Speech API
@@ -1245,18 +1471,22 @@
     }
 
     // ============================================================
-    // 4.2 Web Speech Recognition 語音跟讀辨識（支援長按放開 + 短按自動停）
+    // 4.2 Web Speech Recognition 語音跟讀辨識（支援單字＋例句、長按＋短按、防搶拍、數字與同音字容錯）
     // ============================================================
     const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
     const speechRecState = {
       recognition: null,
+      mode: 'word', // 'word' | 'sentence'
       isListening: false,
+      audioStarted: false,
+      audioStartedAt: 0,
+      audioStartFallbackTimer: null,
       gotFinalResult: false,
       lastInterim: '',
-      pressStartedAt: 0,
       isPointerHolding: false,
       releaseTimer: null,
+      targetText: '',
       targetWord: ''
     };
 
@@ -1265,12 +1495,100 @@
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // 數字轉英文（避免語音引擎將 "eight"、"two" 轉成 "8"、"2" 導致誤判）
+    const NUMBER_ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+      'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+    const NUMBER_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+    function intToEnglishWords(n) {
+      if (!Number.isFinite(n) || n < 0) return '';
+      if (n < 20) return NUMBER_ONES[n];
+      if (n < 100) {
+        const t = Math.floor(n / 10);
+        const r = n % 10;
+        return r ? `${NUMBER_TENS[t]} ${NUMBER_ONES[r]}` : NUMBER_TENS[t];
+      }
+      if (n === 100) return 'one hundred';
+      if (n < 1000) {
+        const h = Math.floor(n / 100);
+        const r = n % 100;
+        return r ? `${NUMBER_ONES[h]} hundred ${intToEnglishWords(r)}` : `${NUMBER_ONES[h]} hundred`;
+      }
+      if (n === 1000) return 'one thousand';
+      return '';
+    }
+
+    function replaceDigitsWithEnglish(text) {
+      return String(text || '').replace(/\b\d{1,4}\b/g, match => {
+        const num = parseInt(match, 10);
+        const words = intToEnglishWords(num);
+        return words || match;
+      });
+    }
+
+    // 國小常見英文同音異字白名單（避免無上下文時將標準發音誤判成同音字）
+    const HOMOPHONE_GROUPS = [
+      ['one', 'won'],
+      ['two', 'to', 'too'],
+      ['four', 'for', 'fore'],
+      ['eight', 'ate'],
+      ['bee', 'be'],
+      ['sea', 'see'],
+      ['sun', 'son'],
+      ['eye', 'i'],
+      ['ant', 'aunt'],
+      ['blue', 'blew'],
+      ['red', 'read'],
+      ['pear', 'pair', 'pare'],
+      ['bear', 'bare'],
+      ['deer', 'dear'],
+      ['flower', 'flour'],
+      ['hear', 'here'],
+      ['hair', 'hare'],
+      ['hour', 'our'],
+      ['know', 'no'],
+      ['meat', 'meet'],
+      ['new', 'knew'],
+      ['night', 'knight'],
+      ['nose', 'knows'],
+      ['peace', 'piece'],
+      ['plain', 'plane'],
+      ['right', 'write'],
+      ['road', 'rode'],
+      ['sail', 'sale'],
+      ['tail', 'tale'],
+      ['their', 'there'],
+      ['wait', 'weight'],
+      ['way', 'weigh'],
+      ['weak', 'week'],
+      ['wear', 'where'],
+      ['wood', 'would'],
+      ['buy', 'by', 'bye'],
+      ['hi', 'high'],
+      ['in', 'inn'],
+      ['mail', 'male'],
+      ['made', 'maid']
+    ];
+
+    const HOMOPHONE_LOOKUP = {};
+    HOMOPHONE_GROUPS.forEach(group => {
+      const set = new Set(group);
+      group.forEach(w => {
+        HOMOPHONE_LOOKUP[w] = set;
+      });
+    });
+
+    function areHomophones(a, b) {
+      if (a === b) return true;
+      return Boolean(HOMOPHONE_LOOKUP[a] && HOMOPHONE_LOOKUP[a].has(b));
     }
 
     function normalizeEnglishText(text) {
-      return String(text || '')
-        .toLowerCase()
+      return replaceDigitsWithEnglish(String(text || '').toLowerCase())
         .replace(/[^a-z\s]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
@@ -1292,6 +1610,19 @@
       return dp[a.length][b.length];
     }
 
+    function singleTokenMatchesTarget(token, target) {
+      if (!token || !target) return false;
+      if (token === target) return true;
+      if (areHomophones(token, target)) return true;
+      // 容許單複數小差異（例如 dolphins / dolphin）
+      if (token === target + 's' || token === target + 'es' || token + 's' === target) return true;
+      // 5 個字母以上的單字容許 1 個字母內的辨識誤差（避免小孩童音誤判）
+      if (target.length >= 5 && Math.abs(token.length - target.length) <= 1 && levenshteinDistance(token, target) <= 1) {
+        return true;
+      }
+      return false;
+    }
+
     function evaluateSpokenWord(alternatives, targetWord) {
       const target = normalizeEnglishText(targetWord);
       if (!target) return { passed: false, heard: '' };
@@ -1299,49 +1630,93 @@
       for (const rawAlt of alternatives) {
         const cleaned = normalizeEnglishText(rawAlt);
         if (!cleaned) continue;
-        if (cleaned === target) {
+        if (cleaned === target || areHomophones(cleaned, target)) {
           return { passed: true, heard: rawAlt.trim() };
         }
         const tokens = cleaned.split(' ');
-        if (tokens.includes(target)) {
+        if (tokens.some(token => singleTokenMatchesTarget(token, target))) {
           return { passed: true, heard: rawAlt.trim() };
-        }
-        for (const token of tokens) {
-          // 容許單複數小差異（例如 dolphins / dolphin）
-          if (token === target + 's' || token === target + 'es' || token + 's' === target) {
-            return { passed: true, heard: rawAlt.trim() };
-          }
-          // 5 個字母以上的單字容許 1 個字母內的辨識誤差（避免小孩童音誤判）
-          if (target.length >= 5 && Math.abs(token.length - target.length) <= 1 && levenshteinDistance(token, target) <= 1) {
-            return { passed: true, heard: rawAlt.trim() };
-          }
         }
       }
 
       return { passed: false, heard: (alternatives[0] || '').trim() };
     }
 
-    function setMicButtonUI(listening) {
-      const btn = document.getElementById('practiceSpeakBtn');
-      const icon = document.getElementById('practiceSpeakIcon');
-      const label = document.getElementById('practiceSpeakLabel');
+    function evaluateSpokenSentence(alternatives, targetSentence, targetWord) {
+      const targetTokens = normalizeEnglishText(targetSentence).split(' ').filter(Boolean);
+      const targetWordNorm = normalizeEnglishText(targetWord);
+      if (targetTokens.length === 0) return { passed: false, heard: '' };
+
+      let bestHeard = (alternatives[0] || '').trim();
+      for (const rawAlt of alternatives) {
+        const spokenTokens = normalizeEnglishText(rawAlt).split(' ').filter(Boolean);
+        if (spokenTokens.length === 0) continue;
+
+        let matchedCount = 0;
+        targetTokens.forEach(tt => {
+          if (spokenTokens.some(st => singleTokenMatchesTarget(st, tt))) {
+            matchedCount += 1;
+          }
+        });
+        const ratio = matchedCount / targetTokens.length;
+        const hitTargetWord = targetWordNorm
+          ? spokenTokens.some(st => singleTokenMatchesTarget(st, targetWordNorm))
+          : true;
+
+        // 唸出目標單字且命中 55% 以上關鍵字，或整體命中 70% 以上即算過關
+        if ((hitTargetWord && ratio >= 0.55) || ratio >= 0.7) {
+          return { passed: true, heard: rawAlt.trim() };
+        }
+      }
+
+      return { passed: false, heard: bestHeard };
+    }
+
+    function setMicButtonUI(mode, phase) {
+      // phase: 'idle' | 'starting' | 'listening'
+      const wordBtn = document.getElementById('practiceSpeakBtn');
+      const wordIcon = document.getElementById('practiceSpeakIcon');
+      const wordLabel = document.getElementById('practiceSpeakLabel');
+      const sentBtn = document.getElementById('practiceSentenceBtn');
+      const sentIcon = document.getElementById('practiceSentenceIcon');
+      const sentLabel = document.getElementById('practiceSentenceLabel');
+
+      // 先將兩顆麥克風按鈕重置為待命外觀
+      if (wordBtn && wordIcon && wordLabel) {
+        wordBtn.classList.remove('recording-pulse', 'from-red-500', 'to-rose-600', 'from-amber-400', 'to-amber-500');
+        wordBtn.classList.add('from-rose-400', 'to-pink-600');
+        wordIcon.textContent = '🎙️';
+        wordLabel.textContent = '按住唸單字';
+      }
+      if (sentBtn && sentIcon && sentLabel) {
+        sentBtn.classList.remove('recording-pulse', 'from-red-500', 'to-rose-600', 'from-amber-400', 'to-amber-500');
+        sentBtn.classList.add('from-rose-400', 'to-pink-600');
+        sentIcon.textContent = '🎙️';
+        sentLabel.textContent = '唸例句';
+      }
+
+      if (phase === 'idle') return;
+
+      const btn = mode === 'sentence' ? sentBtn : wordBtn;
+      const icon = mode === 'sentence' ? sentIcon : wordIcon;
+      const label = mode === 'sentence' ? sentLabel : wordLabel;
       if (!btn || !icon || !label) return;
 
-      if (listening) {
-        btn.classList.add('recording-pulse', 'from-red-500', 'to-rose-600');
-        btn.classList.remove('from-rose-400', 'to-pink-600');
-        icon.textContent = '🔴';
-        label.textContent = '正在聽你唸...';
+      btn.classList.remove('from-rose-400', 'to-pink-600');
+      if (phase === 'starting') {
+        btn.classList.add('from-amber-400', 'to-amber-500');
+        icon.textContent = '⏳';
+        label.textContent = '開啟麥克風...';
       } else {
-        btn.classList.remove('recording-pulse', 'from-red-500', 'to-rose-600');
-        btn.classList.add('from-rose-400', 'to-pink-600');
-        icon.textContent = '🎙️';
-        label.textContent = '按住唸單字';
+        btn.classList.add('recording-pulse', 'from-red-500', 'to-rose-600');
+        icon.textContent = '🔴';
+        label.textContent = mode === 'sentence' ? '正在聽例句...' : '正在聽你唸...';
       }
     }
 
     function renderSpeechFeedback(kind, options = {}) {
-      const box = document.getElementById('speechFeedbackBox');
+      const mode = options.mode || speechRecState.mode || 'word';
+      const box = document.getElementById(mode === 'sentence' ? 'sentenceFeedbackBox' : 'speechFeedbackBox');
       if (!box) return;
 
       if (kind === 'hidden') {
@@ -1351,74 +1726,91 @@
       }
 
       box.classList.remove('hidden');
-      const targetWord = escapeHtml(options.targetWord || '');
+      const targetText = escapeHtml(options.targetText || options.targetWord || '');
       const heard = escapeHtml(options.heard || '');
+      const isSentence = mode === 'sentence';
+      const outerMargin = isSentence ? 'rounded-2xl p-3.5 sm:p-4' : 'mt-5 rounded-3xl p-4 sm:p-5';
 
-      if (kind === 'listening') {
+      if (kind === 'starting') {
+        box.className = `${outerMargin} bg-amber-50 border-2 border-amber-300 text-center transition-all`;
+        box.innerHTML = `
+          <div class="text-base sm:text-lg font-black text-amber-700">
+            ⏳ 正在開啟麥克風，等亮紅燈再開始唸喔...
+          </div>
+        `;
+      } else if (kind === 'listening') {
         const subHint = options.tapMode
-          ? '說完單字會自動辨識，或再點一次按鈕結束'
+          ? (isSentence ? '整句唸完會自動辨識，或再點一下結束' : '說完單字會自動辨識，或再點一次按鈕結束')
           : '大聲唸出來，放開按鈕即可辨識（短按一下也能自動收音喔！）';
         const interimHtml = heard
-          ? `<div class="mt-2 inline-block px-3 py-1 rounded-xl bg-white/90 border border-rose-200 text-rose-700 font-bold text-base">正在聽：${heard}...</div>`
+          ? `<div class="mt-2 inline-block px-3 py-1 rounded-xl bg-white/90 border border-rose-200 text-rose-700 font-bold text-sm sm:text-base">正在聽：${heard}...</div>`
           : '';
-        box.className = 'mt-5 rounded-3xl p-4 sm:p-5 bg-rose-50 border-2 border-rose-300 text-center transition-all';
+        box.className = `${outerMargin} bg-rose-50 border-2 border-rose-300 text-center transition-all`;
         box.innerHTML = `
-          <div class="flex items-center justify-center gap-2 text-lg sm:text-xl font-black text-rose-600">
-            <span class="inline-block w-3 h-3 rounded-full bg-rose-500 animate-ping"></span>
-            <span>🎙️ 請唸出「${targetWord}」！</span>
+          <div class="flex items-center justify-center gap-2 text-base sm:text-xl font-black text-rose-600">
+            <span class="inline-block w-3 h-3 rounded-full bg-rose-500 animate-ping shrink-0"></span>
+            <span>🎙️ 請唸出「${targetText}」！</span>
           </div>
           <p class="mt-1 text-xs sm:text-sm font-bold text-rose-500">${subHint}</p>
           ${interimHtml}
         `;
       } else if (kind === 'success') {
-        box.className = 'mt-5 rounded-3xl p-4 sm:p-5 bg-emerald-50 border-2 border-emerald-300 text-center space-y-1.5 animate-celebrate';
+        const title = isSentence ? '🌟 例句唸得超棒！' : '🌟 發音超標準！';
+        const subtitle = isSentence
+          ? `太厲害了！你流利地唸出整句「<span class="text-emerald-700 font-black">${targetText}</span>」囉！👏`
+          : `太棒了！系統聽懂你唸的「<span class="text-emerald-700 font-black">${targetText}</span>」囉！已點亮口說星星 ⭐`;
+        box.className = `${outerMargin} bg-emerald-50 border-2 border-emerald-300 text-center space-y-1.5 animate-celebrate`;
         box.innerHTML = `
-          <div class="text-2xl sm:text-3xl font-black text-emerald-600">🌟 發音超標準！</div>
-          <p class="text-base sm:text-lg font-bold text-slate-700">
-            太棒了！系統聽懂你唸的「<span class="text-emerald-700 font-black">${targetWord}</span>」囉！👏
-          </p>
+          <div class="text-xl sm:text-3xl font-black text-emerald-600">${title}</div>
+          <p class="text-sm sm:text-lg font-bold text-slate-700">${subtitle}</p>
         `;
       } else if (kind === 'retry') {
         const heardLine = heard
-          ? `<p class="text-sm sm:text-base font-bold text-slate-600">系統剛剛聽到：「<span class="text-amber-700">${heard}</span>」（目標：<span class="text-slate-800">${targetWord}</span>）</p>`
-          : `<p class="text-sm sm:text-base font-bold text-slate-600">再靠近麥克風、慢一點清楚唸出「<span class="text-slate-800">${targetWord}</span>」喔！</p>`;
-        box.className = 'mt-5 rounded-3xl p-4 sm:p-5 bg-amber-50 border-2 border-amber-300 text-center space-y-2.5';
+          ? `<p class="text-xs sm:text-base font-bold text-slate-600">系統剛剛聽到：「<span class="text-amber-700">${heard}</span>」（目標：<span class="text-slate-800">${targetText}</span>）</p>`
+          : `<p class="text-xs sm:text-base font-bold text-slate-600">再靠近麥克風、慢一點清楚唸出「<span class="text-slate-800">${targetText}</span>」喔！</p>`;
+        const replayId = isSentence ? 'sentenceReplayStandardBtn' : 'speechReplayStandardBtn';
+        box.className = `${outerMargin} bg-amber-50 border-2 border-amber-300 text-center space-y-2.5`;
         box.innerHTML = `
-          <div class="text-xl sm:text-2xl font-black text-amber-700">💪 很棒有開口唸！我們再試一次！</div>
+          <div class="text-lg sm:text-2xl font-black text-amber-700">💪 很棒有開口唸！我們再試一次！</div>
           ${heardLine}
           <div>
-            <button id="speechReplayStandardBtn" type="button" class="btn-3d px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-sm sm:text-base border-b-4 border-amber-600 inline-flex items-center gap-1.5">
+            <button id="${replayId}" type="button" class="btn-3d px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-sm sm:text-base border-b-4 border-amber-600 inline-flex items-center gap-1.5">
               <span>🔊</span>
               <span>先聽一次標準音</span>
             </button>
           </div>
         `;
-        const replayBtn = document.getElementById('speechReplayStandardBtn');
+        const replayBtn = document.getElementById(replayId);
         if (replayBtn) {
           replayBtn.addEventListener('click', function () {
-            speakEnglish(options.targetWord || '', this);
+            speakEnglish(options.targetText || options.targetWord || '', this);
           });
         }
       } else if (kind === 'error') {
-        box.className = 'mt-5 rounded-3xl p-4 sm:p-5 bg-slate-100 border-2 border-slate-300 text-center';
-        box.innerHTML = `<p class="text-sm sm:text-base font-bold text-slate-700 leading-relaxed">${escapeHtml(options.message || '無法啟動語音辨識，請再試一次。')}</p>`;
+        box.className = `${outerMargin} bg-slate-100 border-2 border-slate-300 text-center`;
+        box.innerHTML = `<p class="text-xs sm:text-base font-bold text-slate-700 leading-relaxed">${escapeHtml(options.message || '無法啟動語音辨識，請再試一次。')}</p>`;
       }
     }
 
     function stopSpeechPractice(abort = false) {
       clearTimeout(speechRecState.releaseTimer);
+      clearTimeout(speechRecState.audioStartFallbackTimer);
       speechRecState.releaseTimer = null;
+      speechRecState.audioStartFallbackTimer = null;
       speechRecState.isPointerHolding = false;
 
       if (speechRecState.recognition) {
         const rec = speechRecState.recognition;
         if (abort) {
+          rec.onaudiostart = null;
+          rec.onstart = null;
           rec.onresult = null;
           rec.onerror = null;
           rec.onend = null;
           speechRecState.recognition = null;
           speechRecState.isListening = false;
-          setMicButtonUI(false);
+          speechRecState.audioStarted = false;
+          setMicButtonUI(speechRecState.mode, 'idle');
         }
         try {
           if (abort) rec.abort();
@@ -1428,17 +1820,22 @@
         }
       } else {
         speechRecState.isListening = false;
-        setMicButtonUI(false);
+        speechRecState.audioStarted = false;
+        setMicButtonUI(speechRecState.mode, 'idle');
       }
     }
 
     function resetSpeechFeedback() {
       stopSpeechPractice(true);
-      renderSpeechFeedback('hidden');
+      renderSpeechFeedback('hidden', { mode: 'word' });
+      renderSpeechFeedback('hidden', { mode: 'sentence' });
     }
 
-    function handleSpeechEvaluation(alternatives, targetWord) {
-      const result = evaluateSpokenWord(alternatives, targetWord);
+    function handleSpeechEvaluation(alternatives, mode, targetText, targetWord) {
+      const result = mode === 'sentence'
+        ? evaluateSpokenSentence(alternatives, targetText, targetWord)
+        : evaluateSpokenWord(alternatives, targetWord);
+
       if (result.passed) {
         playSfx('correct');
         launchConfetti();
@@ -1449,16 +1846,33 @@
           learnCard.classList.add('animate-celebrate');
           setTimeout(() => learnCard.classList.remove('animate-celebrate'), 520);
         }
-        renderSpeechFeedback('success', { targetWord, heard: result.heard });
+
+        // 單字跟讀過關時點亮口說星星並存入本機
+        if (mode === 'word' && targetWord) {
+          const key = targetWord.toLowerCase();
+          const isNewStar = !state.spokenMastered.has(key);
+          state.spokenMastered.add(key);
+          saveSpokenStarsToStorage();
+          renderLearnMode();
+          if (isNewStar) {
+            const totalStarred = state.words.filter(w => state.spokenMastered.has(w.word.toLowerCase())).length;
+            if (totalStarred === state.words.length) {
+              showToast('🏆 太厲害了！全部單字口說集星達成！⭐', 'success');
+            }
+          }
+        }
+
+        renderSpeechFeedback('success', { mode, targetText, targetWord, heard: result.heard });
       } else {
         playSfx('pop');
-        renderSpeechFeedback('retry', { targetWord, heard: result.heard });
+        renderSpeechFeedback('retry', { mode, targetText, targetWord, heard: result.heard });
       }
     }
 
-    function startSpeechPractice(isHolding = false) {
+    function startSpeechPractice(mode = 'word', isHolding = false) {
       if (!SpeechRecognitionAPI) {
         renderSpeechFeedback('error', {
+          mode,
           message: '📱 目前瀏覽器不支援語音辨識，建議改用 Chrome、Edge，或使用 iPhone / iPad 內建 Safari 並透過 https:// 網址開啟喔！'
         });
         return;
@@ -1467,6 +1881,11 @@
       const currentWordObj = state.words[state.learnIndex];
       if (!currentWordObj || !currentWordObj.word) return;
 
+      const targetWord = currentWordObj.word.trim();
+      const targetText = mode === 'sentence'
+        ? (currentWordObj.sentence || `This is ${targetWord}.`).trim()
+        : targetWord;
+
       // 先靜音喇叭，避免系統收進自己的發音
       stopPhonemeAudio();
       if ('speechSynthesis' in window) {
@@ -1474,7 +1893,9 @@
       }
       stopSpeechPractice(true);
 
-      const targetWord = currentWordObj.word.trim();
+      // 隱藏另一區的回饋框，保持畫面專注
+      renderSpeechFeedback('hidden', { mode: mode === 'sentence' ? 'word' : 'sentence' });
+
       const rec = new SpeechRecognitionAPI();
       rec.lang = 'en-US';
       rec.interimResults = true;
@@ -1482,17 +1903,46 @@
       rec.maxAlternatives = 5;
 
       speechRecState.recognition = rec;
+      speechRecState.mode = mode;
       speechRecState.isListening = true;
+      speechRecState.audioStarted = false;
+      speechRecState.audioStartedAt = 0;
       speechRecState.isPointerHolding = isHolding;
       speechRecState.gotFinalResult = false;
       speechRecState.lastInterim = '';
+      speechRecState.targetText = targetText;
       speechRecState.targetWord = targetWord;
 
-      setMicButtonUI(true);
-      renderSpeechFeedback('listening', { targetWord });
+      // 先顯示「開啟麥克風中」，待實際收音啟動才亮紅燈避免手機搶拍吃掉首音
+      setMicButtonUI(mode, 'starting');
+      renderSpeechFeedback('starting', { mode, targetText });
+
+      const markAudioReady = () => {
+        if (speechRecState.recognition !== rec || speechRecState.audioStarted) return;
+        clearTimeout(speechRecState.audioStartFallbackTimer);
+        speechRecState.audioStartFallbackTimer = null;
+        speechRecState.audioStarted = true;
+        speechRecState.audioStartedAt = Date.now();
+        setMicButtonUI(mode, 'listening');
+        renderSpeechFeedback('listening', {
+          mode,
+          targetText,
+          heard: speechRecState.lastInterim,
+          tapMode: !speechRecState.isPointerHolding
+        });
+      };
+
+      rec.onaudiostart = markAudioReady;
+      rec.onstart = () => {
+        if (speechRecState.recognition !== rec) return;
+        // 兼顧 Android（等 onaudiostart 響叮）與 iOS Safari（若未觸發 onaudiostart 則 350ms 後亮紅燈）
+        clearTimeout(speechRecState.audioStartFallbackTimer);
+        speechRecState.audioStartFallbackTimer = setTimeout(markAudioReady, 350);
+      };
 
       rec.onresult = event => {
         if (speechRecState.recognition !== rec) return;
+        markAudioReady();
         const latestIdx = event.results.length - 1;
         const resultList = event.results[latestIdx];
         if (!resultList) return;
@@ -1506,11 +1956,12 @@
 
         if (resultList.isFinal) {
           speechRecState.gotFinalResult = true;
-          handleSpeechEvaluation(alternatives, targetWord);
+          handleSpeechEvaluation(alternatives, mode, targetText, targetWord);
         } else {
           speechRecState.lastInterim = alternatives[0] || '';
           renderSpeechFeedback('listening', {
-            targetWord,
+            mode,
+            targetText,
             heard: speechRecState.lastInterim,
             tapMode: !speechRecState.isPointerHolding
           });
@@ -1525,22 +1976,27 @@
 
         if (errCode === 'no-speech') {
           renderSpeechFeedback('error', {
-            message: `🤫 剛剛沒有聽到聲音喔！請靠近麥克風，大聲唸出「${targetWord}」再試一次。`
+            mode,
+            message: `🤫 剛剛沒有聽到聲音喔！等亮紅燈後靠近麥克風，大聲唸出「${targetText}」再試一次。`
           });
         } else if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
           renderSpeechFeedback('error', {
-            message: '🔒 尚未允許麥克風權限！請在瀏覽器網址列允許使用麥克風（若在手機／平板使用，需透過 https:// 網址開啟才能啟用麥克風）。'
+            mode,
+            message: '🔒 尚未允許麥克風權限！請在瀏覽器網址列允許使用麥克風（若在手機／平板使用，需透過 https:// 網址並以 Safari／Chrome 開啟）。'
           });
         } else if (errCode === 'audio-capture') {
           renderSpeechFeedback('error', {
+            mode,
             message: '🎙️ 找不到可用的麥克風裝置，請確認麥克風已接好或未被其他程式佔用喔！'
           });
         } else if (errCode === 'network') {
           renderSpeechFeedback('error', {
+            mode,
             message: '🌐 語音辨識需要網路連線，請確認網路順暢後再試一次喔！'
           });
         } else {
           renderSpeechFeedback('error', {
+            mode,
             message: '😅 語音辨識暫時沒有回應，請再按一次試試看喔！'
           });
         }
@@ -1550,20 +2006,24 @@
         if (speechRecState.recognition !== rec) return;
         const hadFinal = speechRecState.gotFinalResult;
         const interimFallback = speechRecState.lastInterim;
+        clearTimeout(speechRecState.releaseTimer);
+        clearTimeout(speechRecState.audioStartFallbackTimer);
         speechRecState.recognition = null;
         speechRecState.isListening = false;
+        speechRecState.audioStarted = false;
         speechRecState.isPointerHolding = false;
-        clearTimeout(speechRecState.releaseTimer);
         speechRecState.releaseTimer = null;
-        setMicButtonUI(false);
+        speechRecState.audioStartFallbackTimer = null;
+        setMicButtonUI(mode, 'idle');
 
         // 若放開按鈕時只拿到暫時辨識文字，也直接進行比對判定
         if (!hadFinal) {
           if (interimFallback) {
-            handleSpeechEvaluation([interimFallback], targetWord);
+            handleSpeechEvaluation([interimFallback], mode, targetText, targetWord);
           } else {
             renderSpeechFeedback('error', {
-              message: `🤫 還沒聽到你的聲音喔！按久一點（或輕點一下開始）再大聲唸出「${targetWord}」試試看！`
+              mode,
+              message: `🤫 還沒聽到你的聲音喔！等亮紅燈後再大聲唸出「${targetText}」試試看！`
             });
           }
         }
@@ -1572,10 +2032,13 @@
       try {
         rec.start();
       } catch (err) {
+        clearTimeout(speechRecState.audioStartFallbackTimer);
         speechRecState.recognition = null;
         speechRecState.isListening = false;
-        setMicButtonUI(false);
+        speechRecState.audioStarted = false;
+        setMicButtonUI(mode, 'idle');
         renderSpeechFeedback('error', {
+          mode,
           message: '😅 無法啟動麥克風，請稍候一秒再試一次喔！'
         });
       }
@@ -1702,23 +2165,32 @@
         state.selectedChunkIndex = 0;
       }
 
-      // 更新數量與進度
+      // 更新數量、集星進度與目前位置
       document.getElementById('totalWordCount').textContent = state.words.length;
       document.getElementById('learnProgressText').textContent = `第 ${state.learnIndex + 1} / ${state.words.length} 個`;
+      const masteredCount = state.words.filter(w => state.spokenMastered.has(w.word.toLowerCase())).length;
+      const starsEl = document.getElementById('spokenStarsText');
+      if (starsEl) {
+        starsEl.textContent = `口說集星 ${masteredCount} / ${state.words.length} ⭐`;
+      }
 
-      // 渲染上方單字選擇膠囊列
+      // 渲染上方單字選擇膠囊列（已通過口說跟讀的單字會點亮 ⭐）
       const selectorBar = document.getElementById('wordSelectorBar');
       selectorBar.innerHTML = '';
       state.words.forEach((w, idx) => {
         const active = idx === state.learnIndex;
+        const isStarred = state.spokenMastered.has(w.word.toLowerCase());
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className =
           'shrink-0 px-4 py-2 rounded-2xl font-bold text-base flex items-center gap-1.5 transition-all border-2 ' +
           (active
             ? 'bg-amber-400 text-slate-900 border-amber-500 shadow-sm scale-[1.02]'
-            : 'bg-amber-50/70 text-slate-600 border-transparent hover:bg-amber-100');
-        btn.innerHTML = `<span>${w.emoji || '📘'}</span><span>${w.word}</span>`;
+            : isStarred
+              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+              : 'bg-amber-50/70 text-slate-600 border-transparent hover:bg-amber-100');
+        const starBadge = isStarred ? '<span title="已完成口說跟讀">⭐</span>' : '';
+        btn.innerHTML = `<span>${escapeHtml(w.emoji || '📘')}</span><span>${escapeHtml(w.word)}</span>${starBadge}`;
         btn.addEventListener('click', () => {
           playSfx('pop');
           resetSpeechFeedback();
@@ -1784,22 +2256,22 @@
         : (phonemeConfig.demo ? `聽示範音 (${phonemeConfig.demo})` : '再聽一次');
       const speakBtnHtml =
         activeChunk.type !== 'silent'
-          ? `<button id="speakChunkBtn" type="button" class="btn-3d shrink-0 px-3.5 py-2 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-sm border-b-4 border-indigo-700 inline-flex items-center gap-1.5"><span>🔊</span><span>${speakBtnLabel}</span></button>`
+          ? `<button id="speakChunkBtn" type="button" class="btn-3d shrink-0 px-3.5 py-2 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-sm border-b-4 border-indigo-700 inline-flex items-center gap-1.5"><span>🔊</span><span>${escapeHtml(speakBtnLabel)}</span></button>`
           : '';
       tipBox.innerHTML = `
         <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
           <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1">
             <div class="flex items-center gap-2.5 shrink-0">
               <span class="px-3.5 py-1.5 rounded-2xl bg-white border-2 border-indigo-200 text-2xl sm:text-3xl font-black text-indigo-700 shadow-sm">
-                ${activeChunk.letters}
+                ${escapeHtml(activeChunk.letters)}
               </span>
-              <span class="text-xl sm:text-2xl font-black text-purple-700">${activeChunk.kk}</span>
+              <span class="text-xl sm:text-2xl font-black text-purple-700">${escapeHtml(activeChunk.kk)}</span>
               <span class="px-2.5 py-1 rounded-full text-xs sm:text-sm font-black ${badge.cls}">
-                ${badge.label}
+                ${escapeHtml(badge.label)}
               </span>
             </div>
             <div class="text-slate-700 font-bold text-base sm:text-lg leading-relaxed">
-              <span class="text-indigo-600">💡 發音小秘訣：</span>${activeChunk.rule}
+              <span class="text-indigo-600">💡 發音小秘訣：</span>${escapeHtml(activeChunk.rule)}
             </div>
           </div>
           ${speakBtnHtml}
@@ -1977,7 +2449,7 @@
         feedbackEl.innerHTML = `
           <div class="text-3xl sm:text-4xl font-black text-emerald-600">🎉 太棒了！完全答對！</div>
           <div class="text-2xl sm:text-3xl font-black text-slate-800 tracking-wide">
-            ${wordObj.word} <span class="text-purple-700 text-xl font-bold ml-1">${wordObj.kk}</span>
+            ${escapeHtml(wordObj.word)} <span class="text-purple-700 text-xl font-bold ml-1">${escapeHtml(wordObj.kk)}</span>
           </div>
           <p class="text-slate-600 font-bold">+10 分！（目前連對 ${state.quiz.streak} 題 🔥）</p>
           <button id="nextQuizBtn" type="button" class="btn-3d mt-2 px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-lg border-b-4 border-emerald-700">
@@ -1997,11 +2469,11 @@
         feedbackEl.className = 'mt-4 rounded-3xl p-5 text-center space-y-3 bg-rose-50 border-2 border-rose-300';
         feedbackEl.innerHTML = `
           <div class="text-2xl sm:text-3xl font-black text-rose-600">💪 差一點點！我們再聽一次喔！</div>
-          <div class="text-base font-bold text-slate-500">你剛剛拼的是：<span class="line-through text-rose-500">${cleaned}</span></div>
+          <div class="text-base font-bold text-slate-500">你剛剛拼的是：<span class="line-through text-rose-500">${escapeHtml(cleaned)}</span></div>
           <div class="py-2 px-4 inline-block rounded-2xl bg-white border-2 border-rose-200">
             <span class="text-sm font-bold text-slate-500 block">正確拼法：</span>
-            <span class="text-3xl sm:text-4xl font-black text-emerald-600 tracking-wider">${wordObj.word}</span>
-            <span class="text-lg font-bold text-purple-700 ml-2">${wordObj.kk}</span>
+            <span class="text-3xl sm:text-4xl font-black text-emerald-600 tracking-wider">${escapeHtml(wordObj.word)}</span>
+            <span class="text-lg font-bold text-purple-700 ml-2">${escapeHtml(wordObj.kk)}</span>
           </div>
           <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
             <button id="retryQuizBtn" type="button" class="btn-3d px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-base border-b-4 border-amber-600">
@@ -2054,7 +2526,7 @@
       state.words.forEach((w, idx) => {
         const chip = document.createElement('div');
         chip.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-sm font-bold text-slate-700';
-        chip.innerHTML = `<span>${w.emoji || '📘'} ${w.word}</span><span class="text-slate-400">(${w.chinese})</span>`;
+        chip.innerHTML = `<span>${escapeHtml(w.emoji || '📘')} ${escapeHtml(w.word)}</span><span class="text-slate-400">(${escapeHtml(w.chinese)})</span>`;
 
         if (state.words.length > 1) {
           const delBtn = document.createElement('button');
@@ -2164,34 +2636,105 @@
       }
     }
 
-    // 使用 document.execCommand('copy') 確保在各種內嵌環境都能複製
-    function copyTextFallback(text) {
-      const temp = document.createElement('textarea');
-      temp.value = text;
-      temp.style.position = 'fixed';
-      temp.style.opacity = '0';
-      document.body.appendChild(temp);
-      temp.select();
-      try {
-        document.execCommand('copy');
-        showToast('已複製 JSON 範例格式！📋', 'success');
-      } catch (err) {
-        showToast('複製失敗，請改用「貼上示範單字」檢視格式。', 'error');
+    // 使用 navigator.clipboard 搭配 execCommand('copy') 備援確保各種裝置都能複製
+    function copyTextFallback(text, successMsg = '已複製到剪貼簿！📋') {
+      const fallbackExec = () => {
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg, 'success');
+        } catch (err) {
+          showToast('複製失敗，請手動選取複製。', 'error');
+        }
+        document.body.removeChild(temp);
+      };
+
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(successMsg, 'success'))
+          .catch(fallbackExec);
+      } else {
+        fallbackExec();
       }
-      document.body.removeChild(temp);
     }
 
     /**
      * ============================================================
-     * 7.5 內建 AI 自動產生單字點讀資料 (Gemini API 結構化輸出)
+     * 7.5 內建 AI 提示詞產生器 ＋ 本機自訂 Gemini API Key 自動建立
      * ============================================================
      */
-    async function fetchWithBackoff(url, options, maxRetries = 3) {
+    const AI_SYSTEM_PROMPT = `你是台灣國小英語自然發音與 KK 音標老師。請針對使用者輸入的英文單字，產出適合台灣國小學童的互動點讀資料：
+1. word：標準英文小寫拼法（專有名詞首字母大寫）。
+2. chinese：台灣常用繁體中文意思（簡潔易懂）。
+3. emoji：1 個最符合該單字的可愛 Emoji。
+4. kk：標準美式 KK 音標，用斜線包住（例如 /ˈæpəl/）。
+5. syllables：音節切分，用全形中點「・」分隔（例如 ap・ple；單音節則直接寫原字）。
+6. chunks：逐字母或自然發音組合（如 ph, sh, ch, th, ee, oo, pp 等）的陣列。所有 chunks 的 letters 依序拼起來必須完全等於 word。
+   - type 只能是 "vowel"（母音）、"consonant"（子音）或 "silent"（不發音字母，如字尾 e）。
+   - rule 用親切可愛的台灣繁體中文白話解釋發音方式（可搭配注音符號如「ㄝ、ㄆ、ㄈ」幫助小朋友理解）。
+7. sentence：一句超簡單、國小生看得懂的英文短例句，並包含該單字。
+8. sentenceZh：該例句的繁體中文翻譯。`;
+
+    function buildCopyableAiPrompt(wordList) {
+      return `${AI_SYSTEM_PROMPT}
+
+請直接輸出「純 JSON 陣列」（不要加額外說明文字），格式請嚴格比照以下範例：
+${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
+
+請幫我製作以下英文單字的點讀資料：${wordList.join(', ')}`;
+    }
+
+    function updateApiKeyStatusUI() {
+      const savedKey = getSavedGeminiApiKey();
+      const badge = document.getElementById('apiKeyStatusBadge');
+      const input = document.getElementById('geminiApiKeyInput');
+      if (badge) {
+        if (savedKey) {
+          badge.textContent = '已設定本機 Key ✅';
+          badge.className = 'text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold';
+        } else {
+          badge.textContent = '未設定';
+          badge.className = 'text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
+        }
+      }
+      if (input && savedKey && !input.value) {
+        input.value = savedKey;
+      }
+    }
+
+    function handleCopyAiPrompt() {
+      const inputEl = document.getElementById('quickWordInput');
+      const statusEl = document.getElementById('aiStatusMsg');
+      const rawInput = inputEl.value.trim();
+      const wordList = rawInput
+        ? rawInput.split(/[,，、\n]+/).map(w => w.trim()).filter(Boolean)
+        : ['apple', 'cat', 'school'];
+
+      const promptText = buildCopyableAiPrompt(wordList);
+      copyTextFallback(promptText, '已複製 AI 提示詞！貼到 ChatGPT 或 Gemini 即可產出 JSON 📋');
+
+      // 自動展開下方 JSON 匯入框，方便等一下貼回來
+      const jsonDetails = document.getElementById('jsonImportDetails');
+      if (jsonDetails) jsonDetails.open = true;
+
+      statusEl.textContent = `✅ 已複製「${wordList.join('、')}」的 AI 提示詞！貼給免費的 ChatGPT／Gemini 後，把產出的 JSON 貼到下方匯入框即可。`;
+      statusEl.className = 'text-sm font-bold text-sky-700';
+    }
+
+    async function fetchWithBackoff(url, options, maxRetries = 2) {
       let delay = 1000;
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
           const response = await fetch(url, options);
           if (response.ok) return response;
+          if (response.status === 400 || response.status === 401 || response.status === 403) {
+            throw new Error(`金鑰無效或權限不足 (狀態碼 ${response.status})`);
+          }
           if (attempt === maxRetries) {
             throw new Error(`連線失敗 (狀態碼 ${response.status})`);
           }
@@ -2224,26 +2767,22 @@
 
       if (wordList.length === 0) return;
 
+      const apiKey = getSavedGeminiApiKey();
+      if (!apiKey) {
+        const keyDetails = document.getElementById('apiKeyDetails');
+        if (keyDetails) keyDetails.open = true;
+        statusEl.textContent = '💡 尚未設定 Gemini API Key！請按左邊「📋 一鍵複製 AI 提示詞」免費產出，或在下方貼上你自己的 Gemini API Key 後儲存。';
+        statusEl.className = 'text-sm font-bold text-amber-700';
+        return;
+      }
+
       // 切換為載入中狀態
       btnEl.disabled = true;
       btnTextEl.textContent = '⏳ 正在製作點讀卡...';
       statusEl.textContent = `正在幫「${wordList.join('、')}」分析 KK 音標與自然發音規則，請稍候幾秒...`;
       statusEl.className = 'text-sm font-bold text-emerald-700';
 
-      const apiKey = "";
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-
-      const systemPrompt = `你是台灣國小英語自然發音與 KK 音標老師。請針對使用者輸入的英文單字，產出適合台灣國小學童的互動點讀資料：
-1. word：標準英文小寫拼法（專有名詞首字母大寫）。
-2. chinese：台灣常用繁體中文意思（簡潔易懂）。
-3. emoji：1 個最符合該單字的可愛 Emoji。
-4. kk：標準美式 KK 音標，用斜線包住（例如 /ˈæpəl/）。
-5. syllables：音節切分，用全形中點「・」分隔（例如 ap・ple；單音節則直接寫原字）。
-6. chunks：逐字母或自然發音組合（如 ph, sh, ch, th, ee, oo, pp 等）的陣列。所有 chunks 的 letters 依序拼起來必須完全等於 word。
-   - type 只能是 "vowel"（母音）、"consonant"（子音）或 "silent"（不發音字母，如字尾 e）。
-   - rule 用親切可愛的台灣繁體中文白話解釋發音方式（可搭配注音符號如「ㄝ、ㄆ、ㄈ」幫助小朋友理解）。
-7. sentence：一句超簡單、國小生看得懂的英文短例句，並包含該單字。
-8. sentenceZh：該例句的繁體中文翻譯。`;
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
 
       const payload = {
         contents: [
@@ -2252,7 +2791,7 @@
           }
         ],
         systemInstruction: {
-          parts: [{ text: systemPrompt }]
+          parts: [{ text: AI_SYSTEM_PROMPT }]
         },
         generationConfig: {
           responseMimeType: "application/json",
@@ -2329,11 +2868,11 @@
         showToast(`成功自動建立 ${validWords.map(w => w.word).join('、')}！🎉`, 'success');
         speakEnglish(state.words[state.learnIndex].word, document.getElementById('speakWordBtn'));
       } catch (err) {
-        statusEl.textContent = '自動建立失敗，請確認網路連線後再試一次，或改用下方的 JSON 手動匯入。';
+        statusEl.textContent = `自動建立失敗（${err.message}），請確認 API Key 與網路，或改用左邊「📋 一鍵複製 AI 提示詞」。`;
         statusEl.className = 'text-sm font-bold text-rose-600';
       } finally {
         btnEl.disabled = false;
-        btnTextEl.textContent = '✨ 自動建立並加入';
+        btnTextEl.textContent = '✨ 用 API Key 自動建立';
       }
     }
 
@@ -2386,8 +2925,76 @@
       }
     }
 
+    function bindHoldOrTapMicButton(btnId, mode) {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+
+      btn.addEventListener('contextmenu', e => e.preventDefault());
+
+      btn.addEventListener('pointerdown', e => {
+        if (e.button && e.button !== 0) return;
+        e.preventDefault();
+        // 若正在同一模式的自動收音中，再點一次即結束收音
+        if (speechRecState.isListening && speechRecState.mode === mode) {
+          stopSpeechPractice(false);
+          return;
+        }
+        startSpeechPractice(mode, true);
+      });
+
+      const handleMicRelease = isCancel => {
+        if (!speechRecState.isPointerHolding || speechRecState.mode !== mode) return;
+        speechRecState.isPointerHolding = false;
+
+        // 首次授權彈窗會觸發 pointercancel 且尚未進入收音：不要中斷，讓使用者按「允許」後順暢繼續收音
+        if (!speechRecState.audioStarted) {
+          return;
+        }
+        if (isCancel) return;
+
+        const heldAfterAudioMs = Date.now() - speechRecState.audioStartedAt;
+        if (heldAfterAudioMs >= 450) {
+          // 長按放開：多保留 420ms 收尾避免最後一個音節被截斷
+          clearTimeout(speechRecState.releaseTimer);
+          speechRecState.releaseTimer = setTimeout(() => {
+            if (speechRecState.isListening && speechRecState.mode === mode) {
+              stopSpeechPractice(false);
+            }
+          }, 420);
+        } else if (speechRecState.isListening && speechRecState.mode === mode) {
+          // 短按：切換為自動聽完停止，更新提示字
+          renderSpeechFeedback('listening', {
+            mode,
+            targetText: speechRecState.targetText,
+            heard: speechRecState.lastInterim,
+            tapMode: true
+          });
+        }
+      };
+
+      btn.addEventListener('pointerup', () => handleMicRelease(false));
+      btn.addEventListener('pointercancel', () => handleMicRelease(true));
+      btn.addEventListener('pointerleave', e => {
+        if (e.pointerType === 'mouse' && speechRecState.isPointerHolding && speechRecState.mode === mode) {
+          handleMicRelease(false);
+        }
+      });
+      btn.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (speechRecState.isListening && speechRecState.mode === mode) {
+            stopSpeechPractice(false);
+          } else {
+            startSpeechPractice(mode, false);
+          }
+        }
+      });
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       loadWordsFromStorage();
+      loadSpokenStarsFromStorage();
+      updateApiKeyStatusUI();
       renderLearnMode();
       initQuizSession();
 
@@ -2411,60 +3018,9 @@
         speakEnglish(state.words[state.learnIndex].word, this);
       });
 
-      // 語音跟讀麥克風按鈕（支援長按放開 + 短按自動收音）
-      const practiceSpeakBtn = document.getElementById('practiceSpeakBtn');
-      if (practiceSpeakBtn) {
-        practiceSpeakBtn.addEventListener('contextmenu', e => e.preventDefault());
-
-        practiceSpeakBtn.addEventListener('pointerdown', e => {
-          if (e.button && e.button !== 0) return;
-          e.preventDefault();
-          // 若處於短按自動收音模式中，再點一次即停止收音
-          if (speechRecState.isListening) {
-            stopSpeechPractice(false);
-            return;
-          }
-          speechRecState.pressStartedAt = Date.now();
-          startSpeechPractice(true);
-        });
-
-        const handleMicRelease = () => {
-          if (!speechRecState.isPointerHolding) return;
-          speechRecState.isPointerHolding = false;
-          const heldMs = Date.now() - speechRecState.pressStartedAt;
-          if (heldMs >= 450) {
-            // 長按放開：多保留 420ms 收尾避免最後一個音節被截斷
-            clearTimeout(speechRecState.releaseTimer);
-            speechRecState.releaseTimer = setTimeout(() => {
-              if (speechRecState.isListening) {
-                stopSpeechPractice(false);
-              }
-            }, 420);
-          } else if (speechRecState.isListening) {
-            // 短按：切換為自動聽完停止，更新提示字
-            renderSpeechFeedback('listening', {
-              targetWord: speechRecState.targetWord,
-              heard: speechRecState.lastInterim,
-              tapMode: true
-            });
-          }
-        };
-
-        practiceSpeakBtn.addEventListener('pointerup', handleMicRelease);
-        practiceSpeakBtn.addEventListener('pointercancel', handleMicRelease);
-        practiceSpeakBtn.addEventListener('pointerleave', e => {
-          if (e.pointerType === 'mouse' && speechRecState.isPointerHolding) {
-            handleMicRelease();
-          }
-        });
-        practiceSpeakBtn.addEventListener('keydown', e => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            if (speechRecState.isListening) stopSpeechPractice(false);
-            else startSpeechPractice();
-          }
-        });
-      }
+      // 綁定「單字」與「例句」兩顆語音跟讀麥克風按鈕
+      bindHoldOrTapMicButton('practiceSpeakBtn', 'word');
+      bindHoldOrTapMicButton('practiceSentenceBtn', 'sentence');
 
       document.getElementById('speakSentenceBtn').addEventListener('click', function () {
         const s = state.words[state.learnIndex].sentence;
@@ -2506,7 +3062,7 @@
         const syllableCount = (wordObj.syllables || wordObj.word).split('・').length;
         const hintBox = document.getElementById('quizHintBox');
         hintBox.innerHTML = `
-          <span>🔎 KK 音標：<span class="text-purple-700 text-xl mx-1">${wordObj.kk}</span></span>
+          <span>🔎 KK 音標：<span class="text-purple-700 text-xl mx-1">${escapeHtml(wordObj.kk)}</span></span>
           <span class="mx-2 text-sky-300">|</span>
           <span>共有 <span class="text-orange-600 text-xl">${syllableCount}</span> 個音節（共 ${wordObj.word.length} 個字母）</span>
         `;
@@ -2541,17 +3097,45 @@
         document.getElementById('resetDefaultBtn').textContent = '♻️ 還原預設 5 個單字';
         document.getElementById('importErrorMsg').classList.add('hidden');
         document.getElementById('aiStatusMsg').className = 'hidden';
+        updateApiKeyStatusUI();
         renderModalWordList();
         modal.classList.remove('hidden');
         setTimeout(() => document.getElementById('quickWordInput').focus(), 80);
       });
 
+      document.getElementById('copyAiPromptBtn').addEventListener('click', handleCopyAiPrompt);
       document.getElementById('aiGenerateWordBtn').addEventListener('click', handleAIGenerateWords);
       document.getElementById('quickWordInput').addEventListener('keydown', e => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          handleAIGenerateWords();
+          if (getSavedGeminiApiKey()) handleAIGenerateWords();
+          else handleCopyAiPrompt();
         }
+      });
+
+      document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
+        const keyVal = document.getElementById('geminiApiKeyInput').value.trim();
+        if (!keyVal) {
+          showToast('請先貼上 Gemini API Key 再按儲存喔！', 'info');
+          return;
+        }
+        saveGeminiApiKey(keyVal);
+        updateApiKeyStatusUI();
+        showToast('已安全儲存在本機瀏覽器！現在可使用一鍵自動建立 🔑', 'success');
+      });
+
+      document.getElementById('clearApiKeyBtn').addEventListener('click', () => {
+        saveGeminiApiKey('');
+        document.getElementById('geminiApiKeyInput').value = '';
+        updateApiKeyStatusUI();
+        showToast('已清除本機儲存的 API Key', 'info');
+      });
+
+      document.getElementById('exportWordsBtn').addEventListener('click', () => {
+        copyTextFallback(
+          JSON.stringify(state.words, null, 2),
+          `已複製目前 ${state.words.length} 個單字的 JSON！可直接傳給朋友匯入 📤`
+        );
       });
 
       document.getElementById('closeImportBtn').addEventListener('click', () => {
@@ -2563,7 +3147,7 @@
       });
 
       document.getElementById('copySampleBtn').addEventListener('click', () => {
-        copyTextFallback(JSON.stringify(SAMPLE_IMPORT_JSON, null, 2));
+        copyTextFallback(JSON.stringify(SAMPLE_IMPORT_JSON, null, 2), '已複製 JSON 範例格式！📋');
       });
 
       document.getElementById('fillSampleBtn').addEventListener('click', () => {
