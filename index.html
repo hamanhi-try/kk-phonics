@@ -1153,6 +1153,9 @@
       return keys;
     }
 
+    // 共用 Web Audio Context（同時供複合音無縫串播與介面音效使用）
+    let audioCtx = null;
+
     const phonemeAudioCache = {};
     const phonemeBufferCache = {};
     let activePhonemeAudio = null;
@@ -1626,11 +1629,25 @@
     function evaluateSpokenWord(alternatives, targetWord) {
       const target = normalizeEnglishText(targetWord);
       if (!target) return { passed: false, heard: '' };
+      const targetNoSpace = target.replace(/\s+/g, '');
+      const isMultiWord = target.includes(' ');
 
       for (const rawAlt of alternatives) {
         const cleaned = normalizeEnglishText(rawAlt);
         if (!cleaned) continue;
         if (cleaned === target || areHomophones(cleaned, target)) {
+          return { passed: true, heard: rawAlt.trim() };
+        }
+        // 複合片語包含比對（例如目標 "ice cream"，小孩唸 "an ice cream" 或 "ice creams"）
+        if (isMultiWord && (cleaned.includes(target) || cleaned.includes(target + 's'))) {
+          return { passed: true, heard: rawAlt.trim() };
+        }
+        // 去空格比對（處理 "watermelon" 被辨識成 "water melon"，或 "ice cream" 被合寫成 "icecream"）
+        const cleanedNoSpace = cleaned.replace(/\s+/g, '');
+        if (
+          singleTokenMatchesTarget(cleanedNoSpace, targetNoSpace) ||
+          (targetNoSpace.length >= 5 && cleanedNoSpace.includes(targetNoSpace))
+        ) {
           return { passed: true, heard: rawAlt.trim() };
         }
         const tokens = cleaned.split(' ');
@@ -1873,7 +1890,7 @@
       if (!SpeechRecognitionAPI) {
         renderSpeechFeedback('error', {
           mode,
-          message: '📱 目前瀏覽器不支援語音辨識，建議改用 Chrome、Edge，或使用 iPhone / iPad 內建 Safari 並透過 https:// 網址開啟喔！'
+          message: '📱 目前瀏覽器不支援語音辨識。請改用 Chrome、Edge 或 iPhone／iPad 內建 Safari 開啟（若從 LINE 點開，請點右下角改用預設瀏覽器 Safari 或 Chrome 開啟喔！）。'
         });
         return;
       }
@@ -1982,7 +1999,7 @@
         } else if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
           renderSpeechFeedback('error', {
             mode,
-            message: '🔒 尚未允許麥克風權限！請在瀏覽器網址列允許使用麥克風（若在手機／平板使用，需透過 https:// 網址並以 Safari／Chrome 開啟）。'
+            message: '🔒 尚未允許麥克風權限！請在瀏覽器網址列允許使用麥克風（若從 LINE 點開，請點選單改用 Safari 或 Chrome 瀏覽器開啟喔！）。'
           });
         } else if (errCode === 'audio-capture') {
           renderSpeechFeedback('error', {
@@ -2045,7 +2062,6 @@
     }
 
     // 簡易 Web Audio API 音效（免外部音檔、離線可用）
-    let audioCtx = null;
     function playSfx(type) {
       try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -2445,7 +2461,7 @@
         cardEl.classList.add('animate-celebrate');
         setTimeout(() => cardEl.classList.remove('animate-celebrate'), 500);
 
-        feedbackEl.className = 'mt-4 rounded-3xl p-5 text-center space-y-3 bg-emerald-50 border-3 border-emerald-300';
+        feedbackEl.className = 'mt-4 rounded-3xl p-5 text-center space-y-3 bg-emerald-50 border-2 border-emerald-300';
         feedbackEl.innerHTML = `
           <div class="text-3xl sm:text-4xl font-black text-emerald-600">🎉 太棒了！完全答對！</div>
           <div class="text-2xl sm:text-3xl font-black text-slate-800 tracking-wide">
@@ -2587,6 +2603,32 @@
       });
     }
 
+    // 自動剝除 ChatGPT / Gemini 常夾帶的 Markdown ```json 程式碼框與前後說明文字
+    function extractJsonPayload(rawText) {
+      let cleaned = String(rawText || '').trim();
+      const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fenced && fenced[1]) {
+        cleaned = fenced[1].trim();
+      } else {
+        cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+      }
+
+      const firstArr = cleaned.indexOf('[');
+      const firstObj = cleaned.indexOf('{');
+      if (firstArr !== -1 && (firstObj === -1 || firstArr < firstObj)) {
+        const lastArr = cleaned.lastIndexOf(']');
+        if (lastArr > firstArr) {
+          return cleaned.slice(firstArr, lastArr + 1);
+        }
+      } else if (firstObj !== -1) {
+        const lastObj = cleaned.lastIndexOf('}');
+        if (lastObj > firstObj) {
+          return cleaned.slice(firstObj, lastObj + 1);
+        }
+      }
+      return cleaned;
+    }
+
     function handleImportJSON(mode) {
       const textarea = document.getElementById('jsonTextarea');
       const errEl = document.getElementById('importErrorMsg');
@@ -2600,7 +2642,7 @@
       }
 
       try {
-        const parsed = JSON.parse(rawText);
+        const parsed = JSON.parse(extractJsonPayload(rawText));
         const validWords = validateAndNormalizeWords(parsed);
 
         if (mode === 'replace') {
@@ -2733,12 +2775,15 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
           const response = await fetch(url, options);
           if (response.ok) return response;
           if (response.status === 400 || response.status === 401 || response.status === 403) {
-            throw new Error(`金鑰無效或權限不足 (狀態碼 ${response.status})`);
+            const authErr = new Error(`金鑰無效或權限不足 (狀態碼 ${response.status})`);
+            authErr.noRetry = true;
+            throw authErr;
           }
           if (attempt === maxRetries) {
             throw new Error(`連線失敗 (狀態碼 ${response.status})`);
           }
         } catch (err) {
+          if (err && err.noRetry) throw err;
           if (attempt === maxRetries) throw err;
         }
         await new Promise(resolve => setTimeout(resolve, delay));
