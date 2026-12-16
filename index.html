@@ -2014,12 +2014,52 @@
       return { speak: chunk.letters || '' };
     }
 
+    // 五組 r-controlled 捲舌母音改用美式 TTS 直接朗讀自然短音節字（避免兩段單音拼接出現雙重音節斷裂感）
+    const R_CONTROLLED_TTS_MAP = {
+      'ɪr': 'ear',
+      'Ir': 'ear',
+      'ir': 'ear',
+      'ɛr': 'air',
+      'er': 'air',
+      'ɑr': 'are',
+      'ar': 'are',
+      'ɔr': 'or',
+      'or': 'or',
+      'ʊr': 'poor',
+      'ur': 'poor'
+    };
+
+    function getRControlledTtsWord(kk) {
+      const cleanKK = normalizeKKString(kk).replace(/ɹ/g, 'r');
+      return cleanKK && R_CONTROLLED_TTS_MAP[cleanKK] ? R_CONTROLLED_TTS_MAP[cleanKK] : '';
+    }
+
+    function isWholeWordChunk(chunk, wordObj) {
+      if (!chunk || !wordObj || !wordObj.word) return false;
+      if (Array.isArray(wordObj.chunks) && wordObj.chunks.length === 1) return true;
+      return String(chunk.letters || '').trim().toLowerCase() === String(wordObj.word).trim().toLowerCase();
+    }
+
     function speakChunkPhoneme(chunk, triggerBtn = null) {
       if (!chunk) return;
       if (chunk.type === 'silent') {
         stopPhonemeAudio();
         playSfx('pop');
         showToast(`🤫 這個「${chunk.letters}」不發音喔！`, 'info');
+        return;
+      }
+
+      // 規則 1：整字一致規則（單一積木或積木字母等於整個單字時，直接呼叫與上方相同的整字朗讀）
+      const currentWord = state.words[state.learnIndex];
+      if (isWholeWordChunk(chunk, currentWord)) {
+        speakEnglish(currentWord.word, triggerBtn);
+        return;
+      }
+
+      // 規則 2：五組 r-controlled 捲舌母音改用美式 TTS 朗讀自然短音節字，維持與整字相同的正常語調
+      const rControlledWord = getRControlledTtsWord(chunk.kk);
+      if (rControlledWord) {
+        speakEnglish(rControlledWord, triggerBtn);
         return;
       }
 
@@ -2852,11 +2892,17 @@
       const activeChunk = item.chunks[state.selectedChunkIndex];
       const badge = getTypeBadge(activeChunk.type);
       const tipBox = document.getElementById('chunkTipBox');
+      const isWholeWord = isWholeWordChunk(activeChunk, item);
+      const rControlledWord = getRControlledTtsWord(activeChunk.kk);
       const hasRecordedAudio = resolveKKAudioKeys(activeChunk.kk).length > 0;
       const phonemeConfig = getPhonemeSpeakConfig(activeChunk);
-      const speakBtnLabel = hasRecordedAudio
-        ? '聽標準單音'
-        : (phonemeConfig.demo ? `聽示範音 (${phonemeConfig.demo})` : '再聽一次');
+      const speakBtnLabel = isWholeWord
+        ? '聽單字發音'
+        : rControlledWord
+          ? '聽自然捲舌音'
+          : hasRecordedAudio
+            ? '聽標準單音'
+            : (phonemeConfig.demo ? `聽示範音 (${phonemeConfig.demo})` : '再聽一次');
       const speakBtnHtml =
         activeChunk.type !== 'silent'
           ? `<button id="speakChunkBtn" type="button" class="btn-3d shrink-0 px-3.5 py-2 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-sm border-b-4 border-indigo-700 inline-flex items-center gap-1.5"><span>🔊</span><span>${escapeHtml(speakBtnLabel)}</span></button>`
