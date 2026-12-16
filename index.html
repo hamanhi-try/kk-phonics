@@ -195,8 +195,17 @@
       <div class="bg-white/90 rounded-3xl p-3 border-2 border-amber-200 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 px-1 mb-2">
           <span class="text-xs font-bold text-slate-500">選擇要學習的單字（共 <span id="totalWordCount">5</span> 個）</span>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-300" id="spokenStarsText">口說集星 0 / 5 ⭐</span>
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-700 border border-purple-300" id="masteredCountText">已精通 0 / 5 🏆</span>
+            <button
+              id="graduateMasteredBtn"
+              type="button"
+              class="hidden text-xs font-black px-2.5 py-0.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm transition-all"
+              title="把口說與測驗皆過關的單字移出目前學習列"
+            >
+              🎓 讓已精通畢業
+            </button>
             <span class="text-xs font-bold text-amber-600" id="learnProgressText">第 1 / 5 個</span>
           </div>
         </div>
@@ -366,22 +375,31 @@
           </div>
         </div>
 
-        <!-- 拼字方式切換：積木點選 vs 鍵盤輸入 -->
-        <div class="inline-flex bg-slate-100 p-1 rounded-2xl">
+        <!-- 拼字方式切換 ＋ 只考未精通開關 -->
+        <div class="flex flex-wrap items-center gap-2">
           <button
-            id="modeTilesBtn"
+            id="quizUnmasteredOnlyBtn"
             type="button"
-            class="px-3.5 py-2 rounded-xl text-sm font-bold transition-all bg-purple-600 text-white shadow-sm"
+            class="px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold border-2 border-slate-200 bg-slate-50 text-slate-600 hover:bg-amber-50 transition-all"
           >
-            🧩 積木拼字
+            💪 只考還沒精通的字
           </button>
-          <button
-            id="modeTypeBtn"
-            type="button"
-            class="px-3.5 py-2 rounded-xl text-sm font-bold transition-all text-slate-600 hover:text-slate-900"
-          >
-            ⌨️ 鍵盤打字
-          </button>
+          <div class="inline-flex bg-slate-100 p-1 rounded-2xl">
+            <button
+              id="modeTilesBtn"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-sm font-bold transition-all bg-purple-600 text-white shadow-sm"
+            >
+              🧩 積木拼字
+            </button>
+            <button
+              id="modeTypeBtn"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-sm font-bold transition-all text-slate-600 hover:text-slate-900"
+            >
+              ⌨️ 鍵盤打字
+            </button>
+          </div>
         </div>
       </div>
 
@@ -607,13 +625,13 @@
           </details>
         </div>
 
-        <!-- 內建大字庫即時搜尋／快選區塊 -->
+        <!-- 內建大字庫即時搜尋／難度與主題快選區塊 -->
         <div id="builtInDbSearchSection" class="rounded-3xl bg-amber-50/80 border-2 border-amber-200 p-4 sm:p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="text-xl">📚</span>
               <h4 class="font-black text-amber-900 text-base sm:text-lg">
-                內建大字庫即時搜尋／快選
+                內建大字庫：難度／主題快選與搜尋
               </h4>
             </div>
             <button
@@ -621,15 +639,27 @@
               type="button"
               class="btn-3d px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-xs sm:text-sm border-b-2 border-amber-600"
             >
-              🎲 隨機抽 5 字加入
+              🎲 從此分類抽 5 字加入
             </button>
           </div>
+
+          <!-- 難度篩選（預設選中國小基礎） -->
+          <div id="dbLevelFilterBar" class="flex flex-wrap items-center gap-1.5">
+            <!-- JS 動態渲染難度切換膠囊 -->
+          </div>
+
+          <!-- 主題分類快選按鈕 -->
+          <div id="dbTopicFilterBar" class="flex flex-wrap items-center gap-1.5">
+            <!-- JS 動態渲染主題分類按鈕 -->
+          </div>
+
           <input
             id="dbSearchInput"
             type="text"
             placeholder="輸入英文或中文搜尋（例如：apple、動物、水、eight）..."
             class="w-full px-4 py-2.5 rounded-2xl border-2 border-amber-300 focus:border-amber-500 focus:outline-none bg-white text-sm sm:text-base font-bold text-slate-800"
           />
+          <div id="dbFilterSummary" class="text-xs font-bold text-amber-800/80 px-1"></div>
           <div id="dbSearchResults" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
             <!-- JS 動態顯示符合的內建單字 -->
           </div>
@@ -705,18 +735,25 @@
             </h4>
             <div class="flex flex-wrap items-center gap-2">
               <button
+                id="copyShareLinkBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 font-bold text-xs sm:text-sm"
+              >
+                🔗 複製目前單字學習連結
+              </button>
+              <button
                 id="exportWordsBtn"
                 type="button"
                 class="px-3 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-xs sm:text-sm"
               >
-                📤 複製匯出單字庫
+                📤 複製匯出 JSON
               </button>
               <button
                 id="resetDefaultBtn"
                 type="button"
                 class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs sm:text-sm"
               >
-                ♻️ 還原預設 5 個單字
+                ♻️ 還原預設 5 字
               </button>
             </div>
           </div>
@@ -747,7 +784,24 @@
      */
     const STORAGE_KEY = 'tw_kk_phonics_words_v1';
     const SPOKEN_STARS_KEY = 'tw_kk_spoken_stars_v1';
+    const QUIZ_MASTERED_KEY = 'tw_kk_quiz_mastered_v1';
     const GEMINI_API_KEY_STORAGE = 'tw_kk_gemini_api_key_v1';
+
+    // Emoji 防呆過濾：排除誤填的英文字母、外文、音標斜線或異常長字串，同時保留正常數字鍵帽與家族複合 Emoji
+    function sanitizeEmoji(rawEmoji) {
+      const e = String(rawEmoji || '').trim();
+      if (!e) return '📘';
+      const noInfo = e.replace(/ℹ️|ℹ/g, '');
+      if (/[A-Za-z\/\[\]\(\)]/.test(noInfo)) return '📘';
+      try {
+        if (/\p{L}/u.test(noInfo)) return '📘';
+      } catch (err) {
+        // 舊瀏覽器不支援 Unicode 屬性正則時略過
+      }
+      const isCompoundEmoji = /[\u200D\uFE0F\u20E3]/.test(e);
+      if (e.length > (isCompoundEmoji ? 14 : 6)) return '📘';
+      return e;
+    }
 
     const DEFAULT_WORDS = [
       {
@@ -867,7 +921,10 @@
       builtInDbMap: new Map(),
       builtInDbList: [],
       builtInDbLoaded: false,
+      dbFilterLevel: 'elementary', // 'elementary' | 'junior' | 'advanced' | 'all'
+      dbFilterTopic: 'all',
       spokenMastered: new Set(),
+      quizMastered: new Set(),
       currentTab: 'learn',
       learnIndex: 0,
       selectedChunkIndex: 0,
@@ -878,12 +935,32 @@
         currentPos: 0,
         score: 0,
         streak: 0,
+        unmasteredOnly: false,
         inputMode: 'tiles', // 'tiles' | 'type'
         tiles: [],
         selectedIds: [],
         answered: false
       }
     };
+
+    const DB_LEVEL_OPTIONS = [
+      { id: 'elementary', label: '🌱 國小基礎' },
+      { id: 'junior', label: '📘 國中進階' },
+      { id: 'advanced', label: '🚀 挑戰字彙' },
+      { id: 'all', label: '📚 全部難度' }
+    ];
+
+    const DB_TOPIC_OPTIONS = [
+      { id: 'all', label: '✨ 全部主題' },
+      { id: '動物自然', label: '🦁 動物自然' },
+      { id: '食物飲料', label: '🍎 食物飲料' },
+      { id: '身體健康', label: '💪 身體健康' },
+      { id: '學校學習', label: '🏫 學校學習' },
+      { id: '家庭生活', label: '🏠 家庭生活' },
+      { id: '交通地點', label: '🚗 交通地點' },
+      { id: '時間數字顏色', label: '🎨 時間數字顏色' },
+      { id: '動作形容與其他', label: '⚡ 動作形容與其他' }
+    ];
 
     /**
      * ============================================================
@@ -896,7 +973,7 @@
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            state.words = parsed;
+            state.words = parsed.map(w => ({ ...w, emoji: sanitizeEmoji(w.emoji) }));
             return;
           }
         }
@@ -938,6 +1015,36 @@
       }
     }
 
+    function loadQuizMasteredFromStorage() {
+      try {
+        const saved = localStorage.getItem(QUIZ_MASTERED_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            state.quizMastered = new Set(parsed.map(w => String(w).toLowerCase()));
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('讀取測驗答對紀錄失敗：', err);
+      }
+      state.quizMastered = new Set();
+    }
+
+    function saveQuizMasteredToStorage() {
+      try {
+        localStorage.setItem(QUIZ_MASTERED_KEY, JSON.stringify([...state.quizMastered]));
+      } catch (err) {
+        console.warn('儲存測驗答對紀錄失敗：', err);
+      }
+    }
+
+    // 同時取得「口說 ⭐」且「測驗拼字答對」即視為 🏆 已精通
+    function isWordMastered(word) {
+      const lw = String(word || '').trim().toLowerCase();
+      return Boolean(lw && state.spokenMastered.has(lw) && state.quizMastered.has(lw));
+    }
+
     function getSavedGeminiApiKey() {
       try {
         return (localStorage.getItem(GEMINI_API_KEY_STORAGE) || '').trim();
@@ -970,18 +1077,91 @@
         }
         const key = String(item.word).trim().toLowerCase();
         if (!key || state.builtInDbMap.has(key)) return;
-        state.builtInDbMap.set(key, item);
-        list.push(item);
+        const cleanItem = { ...item, emoji: sanitizeEmoji(item.emoji) };
+        state.builtInDbMap.set(key, cleanItem);
+        list.push(cleanItem);
       });
       state.builtInDbList = list;
       state.builtInDbLoaded = true;
       updateBuiltInDbUI();
     }
 
+    // 解析網址 ?words=apple,banana,tiger 自動載入專屬學習清單
+    function applyUrlWordsIfPresent() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const rawWordsParam = (params.get('words') || '').trim();
+        if (!rawWordsParam) return;
+
+        const requested = rawWordsParam
+          .split(/[,，、\n]+/)
+          .map(w => w.trim())
+          .filter(Boolean);
+        if (requested.length === 0) return;
+
+        const fallbackPool = new Map();
+        [...DEFAULT_WORDS, ...state.words].forEach(w => {
+          if (w && w.word) fallbackPool.set(w.word.toLowerCase(), w);
+        });
+
+        const matched = [];
+        const seen = new Set();
+        requested.forEach(reqW => {
+          const lw = reqW.toLowerCase();
+          if (seen.has(lw)) return;
+          const found = state.builtInDbMap.get(lw) || fallbackPool.get(lw);
+          if (found) {
+            seen.add(lw);
+            matched.push(found);
+          }
+        });
+
+        if (matched.length > 0) {
+          state.words = validateAndNormalizeWords(matched);
+          saveWordsToStorage();
+          state.learnIndex = 0;
+          state.selectedChunkIndex = 0;
+          renderLearnMode();
+          initQuizSession();
+          renderModalWordList();
+          renderDbSearchResults();
+
+          // 清除網址上的 ?words 參數，避免之後重新整理覆蓋新的進度
+          if (window.history && typeof window.history.replaceState === 'function') {
+            params.delete('words');
+            const qs = params.toString();
+            const cleanUrl = window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash;
+            window.history.replaceState({}, '', cleanUrl);
+          }
+          showToast(`🔗 已自動載入專屬學習清單（共 ${matched.length} 個單字）！`, 'success');
+        }
+      } catch (err) {
+        console.warn('解析專屬學習連結失敗：', err);
+      }
+    }
+
+    function handleCopyShareLink() {
+      if (!state.words || state.words.length === 0) {
+        showToast('目前學習清單沒有單字喔！', 'info');
+        return;
+      }
+      const isHttp = /^https?:$/i.test(window.location.protocol);
+      const baseUrl = isHttp
+        ? `${window.location.origin}${window.location.pathname}`
+        : 'https://hamanhi-try.github.io/kk-phonics/';
+      const wordsParam = state.words.map(w => encodeURIComponent(w.word.trim())).join(',');
+      const shareUrl = `${baseUrl}?words=${wordsParam}`;
+      copyTextFallback(
+        shareUrl,
+        `🔗 已複製 ${state.words.length} 個單字的專屬學習連結！直接貼進 LINE 就能開練`
+      );
+    }
+
     async function loadBuiltInWordDB() {
       // 1. 若已由 words_db.js 載入（本機雙擊與線上皆可用）
       if (Array.isArray(window.KK_WORDS_DB) && window.KK_WORDS_DB.length > 0) {
         indexBuiltInWordList(window.KK_WORDS_DB);
+        applyUrlWordsIfPresent();
         return;
       }
 
@@ -990,17 +1170,84 @@
         const resp = await fetch('./words_db.json', { cache: 'default' });
         if (!resp.ok) {
           updateBuiltInDbUI();
+          applyUrlWordsIfPresent();
           return;
         }
         const data = await resp.json();
         if (Array.isArray(data) && data.length > 0) {
           indexBuiltInWordList(data);
+          applyUrlWordsIfPresent();
           return;
         }
       } catch (err) {
         // 靜默降級（例如尚未產生 words_db.json 或離線本機無 words_db.js）
       }
       updateBuiltInDbUI();
+      applyUrlWordsIfPresent();
+    }
+
+    function getFilteredBuiltInWords(ignoreFilters = false) {
+      if (ignoreFilters) return state.builtInDbList;
+      return state.builtInDbList.filter(item => {
+        if (state.dbFilterLevel !== 'all') {
+          const itemLv = item.level || 'elementary';
+          if (itemLv !== state.dbFilterLevel) return false;
+        }
+        if (state.dbFilterTopic !== 'all') {
+          const itemTp = item.topic || '動作形容與其他';
+          if (itemTp !== state.dbFilterTopic) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderDbFilterBars() {
+      const levelBar = document.getElementById('dbLevelFilterBar');
+      const topicBar = document.getElementById('dbTopicFilterBar');
+
+      if (levelBar) {
+        levelBar.innerHTML = '';
+        DB_LEVEL_OPTIONS.forEach(opt => {
+          const active = state.dbFilterLevel === opt.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'px-2.5 py-1 rounded-xl text-xs font-black transition-all border ' +
+            (active
+              ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+              : 'bg-white text-slate-600 border-amber-200 hover:bg-amber-100');
+          btn.textContent = opt.label;
+          btn.addEventListener('click', () => {
+            playSfx('pop');
+            state.dbFilterLevel = opt.id;
+            renderDbFilterBars();
+            renderDbSearchResults();
+          });
+          levelBar.appendChild(btn);
+        });
+      }
+
+      if (topicBar) {
+        topicBar.innerHTML = '';
+        DB_TOPIC_OPTIONS.forEach(opt => {
+          const active = state.dbFilterTopic === opt.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'px-2.5 py-1 rounded-xl text-xs font-bold transition-all border ' +
+            (active
+              ? 'bg-amber-500 text-white border-amber-600 shadow-sm'
+              : 'bg-white/90 text-slate-600 border-amber-200 hover:bg-amber-100');
+          btn.textContent = opt.label;
+          btn.addEventListener('click', () => {
+            playSfx('pop');
+            state.dbFilterTopic = opt.id;
+            renderDbFilterBars();
+            renderDbSearchResults();
+          });
+          topicBar.appendChild(btn);
+        });
+      }
     }
 
     function updateBuiltInDbUI() {
@@ -1021,6 +1268,7 @@
         section.classList.toggle('hidden', count === 0);
       }
       if (count > 0) {
+        renderDbFilterBars();
         renderDbSearchResults();
       }
     }
@@ -1052,53 +1300,103 @@
       return normalized;
     }
 
+    function getLevelShortBadge(level) {
+      if (level === 'elementary') return { text: '國小', cls: 'bg-emerald-100 text-emerald-700' };
+      if (level === 'junior') return { text: '國中', cls: 'bg-sky-100 text-sky-700' };
+      if (level === 'advanced') return { text: '挑戰', cls: 'bg-purple-100 text-purple-700' };
+      return null;
+    }
+
     function renderDbSearchResults() {
       const container = document.getElementById('dbSearchResults');
+      const summaryEl = document.getElementById('dbFilterSummary');
       if (!container) return;
       if (state.builtInDbList.length === 0) {
         container.innerHTML = '';
+        if (summaryEl) summaryEl.textContent = '';
         return;
       }
 
       const query = (document.getElementById('dbSearchInput')?.value || '').trim().toLowerCase();
       const activeSet = new Set(state.words.map(w => w.word.toLowerCase()));
+      const filteredPool = getFilteredBuiltInWords(false);
+
+      const searchInPool = pool => {
+        const prefixHits = [];
+        const otherHits = [];
+        for (const item of pool) {
+          const wLow = item.word.toLowerCase();
+          const zhLow = (item.chinese || '').toLowerCase();
+          const tpLow = (item.topic || '').toLowerCase();
+          if (wLow.startsWith(query)) {
+            prefixHits.push(item);
+          } else if (wLow.includes(query) || zhLow.includes(query) || tpLow.includes(query)) {
+            otherHits.push(item);
+          }
+          if (prefixHits.length + otherHits.length >= 60) break;
+        }
+        return [...prefixHits, ...otherHits];
+      };
 
       let matches = [];
       if (!query) {
-        // 未輸入關鍵字時顯示精選熱門入門字（優先未加入清單的字）
-        const notAdded = state.builtInDbList.filter(w => !activeSet.has(w.word.toLowerCase()));
-        matches = (notAdded.length >= 16 ? notAdded : state.builtInDbList).slice(0, 24);
+        const notAdded = filteredPool.filter(w => !activeSet.has(w.word.toLowerCase()));
+        matches = (notAdded.length >= 16 ? notAdded : filteredPool).slice(0, 24);
       } else {
-        const prefixHits = [];
-        const otherHits = [];
-        for (const item of state.builtInDbList) {
-          const wLow = item.word.toLowerCase();
-          const zhLow = (item.chinese || '').toLowerCase();
-          if (wLow.startsWith(query)) {
-            prefixHits.push(item);
-          } else if (wLow.includes(query) || zhLow.includes(query)) {
-            otherHits.push(item);
-          }
-          if (prefixHits.length + otherHits.length >= 40) break;
-        }
-        matches = [...prefixHits, ...otherHits].slice(0, 30);
+        matches = searchInPool(filteredPool).slice(0, 30);
+      }
+
+      if (summaryEl) {
+        const lvLabel = DB_LEVEL_OPTIONS.find(o => o.id === state.dbFilterLevel)?.label || '全部';
+        const tpLabel = DB_TOPIC_OPTIONS.find(o => o.id === state.dbFilterTopic)?.label || '全部主題';
+        summaryEl.textContent = query
+          ? `目前條件（${lvLabel} ／ ${tpLabel}）找到 ${matches.length} 筆符合「${query}」`
+          : `目前分類（${lvLabel} ／ ${tpLabel}）共有 ${filteredPool.length.toLocaleString()} 個單字`;
       }
 
       container.innerHTML = '';
       if (matches.length === 0) {
+        // 若篩選條件內找不到，但全庫 3,000 字找得到，提供一鍵切到「全部」查看！
+        const globalMatches = query ? searchInPool(state.builtInDbList) : [];
+        if (globalMatches.length > 0 && (state.dbFilterLevel !== 'all' || state.dbFilterTopic !== 'all')) {
+          container.innerHTML = `
+            <div class="col-span-full text-center py-4 space-y-2">
+              <p class="text-sm font-bold text-slate-600">目前分類裡找不到「${escapeHtml(query)}」，但在全部 3,000 字庫中找到 ${globalMatches.length} 筆！</p>
+              <button id="switchDbFilterAllBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-xs">
+                🔍 切換至「全部難度／全部主題」查看
+              </button>
+            </div>
+          `;
+          const swBtn = document.getElementById('switchDbFilterAllBtn');
+          if (swBtn) {
+            swBtn.addEventListener('click', () => {
+              state.dbFilterLevel = 'all';
+              state.dbFilterTopic = 'all';
+              renderDbFilterBars();
+              renderDbSearchResults();
+            });
+          }
+          return;
+        }
+
         container.innerHTML = '<div class="col-span-full text-center py-4 text-sm font-bold text-slate-500">內建字庫找不到符合的單字，可在上方輸入並用 AI 提示詞或 API Key 建立喔！</div>';
         return;
       }
 
       matches.forEach(item => {
         const alreadyIn = activeSet.has(item.word.toLowerCase());
+        const lvBadge = getLevelShortBadge(item.level);
+        const lvHtml = lvBadge
+          ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${lvBadge.cls} shrink-0">${lvBadge.text}</span>`
+          : '';
         const card = document.createElement('div');
         card.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white border border-amber-200 shadow-sm';
         card.innerHTML = `
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5">
-              <span>${escapeHtml(item.emoji || '📘')}</span>
+              <span>${escapeHtml(sanitizeEmoji(item.emoji))}</span>
               <span class="font-black text-slate-800 truncate">${escapeHtml(item.word)}</span>
+              ${lvHtml}
               <span class="text-xs font-bold text-purple-600 truncate">${escapeHtml(item.kk || '')}</span>
             </div>
             <div class="text-xs font-medium text-slate-500 truncate">${escapeHtml(item.chinese || '')}</div>
@@ -1124,15 +1422,68 @@
     function handleRandomAddFromDb() {
       if (state.builtInDbList.length === 0) return;
       const activeSet = new Set(state.words.map(w => w.word.toLowerCase()));
-      const candidates = state.builtInDbList.filter(w => !activeSet.has(w.word.toLowerCase()));
-      if (candidates.length === 0) {
-        showToast('內建字庫的單字都已經在你的清單裡囉！', 'info');
+      let pool = getFilteredBuiltInWords(false).filter(w => !activeSet.has(w.word.toLowerCase()));
+      // 若在「全部難度」下抽字，優先從 elementary 國小程度抽取
+      if (state.dbFilterLevel === 'all') {
+        const elemPool = pool.filter(w => w.level === 'elementary');
+        if (elemPool.length >= 5) pool = elemPool;
+      }
+      if (pool.length === 0) {
+        showToast('這個分類的單字都已經在你的學習清單裡囉！', 'info');
         return;
       }
-      const picked = shuffleArray(candidates).slice(0, 5);
+      const picked = shuffleArray(pool).slice(0, 5);
       addWordsIntoActiveDeck(picked, true);
       playSfx('correct');
-      showToast(`🎲 已隨機加入 5 個單字：${picked.map(w => w.word).join('、')}！`, 'success');
+      showToast(`🎲 已從目前分類隨機加入 ${picked.length} 個單字：${picked.map(w => w.word).join('、')}！`, 'success');
+    }
+
+    function handleGraduateMasteredWords() {
+      const masteredInDeck = state.words.filter(w => isWordMastered(w.word));
+      if (masteredInDeck.length === 0) {
+        showToast('目前還沒有已精通（口說⭐＋測驗答對）的單字喔！', 'info');
+        return;
+      }
+
+      const remaining = state.words.filter(w => !isWordMastered(w.word));
+      const graduatedCount = masteredInDeck.length;
+
+      if (remaining.length > 0) {
+        state.words = remaining;
+        saveWordsToStorage();
+        state.learnIndex = 0;
+        state.selectedChunkIndex = 0;
+        renderModalWordList();
+        renderDbSearchResults();
+        renderLearnMode();
+        initQuizSession();
+        playSfx('correct');
+        launchConfetti();
+        showToast(`🎓 太棒了！${graduatedCount} 個已精通單字光榮畢業！`, 'success');
+        return;
+      }
+
+      // 若目前學習列「全部」單字都已精通，自動從內建國小字庫補進 5 個新字繼續挑戰！
+      const masteredSet = new Set([...state.spokenMastered].filter(w => state.quizMastered.has(w)));
+      const freshPool = state.builtInDbList.filter(
+        w => (w.level === 'elementary' || !w.level) && !masteredSet.has(w.word.toLowerCase())
+      );
+      if (freshPool.length > 0) {
+        const nextBatch = shuffleArray(freshPool).slice(0, 5);
+        state.words = validateAndNormalizeWords(nextBatch);
+        saveWordsToStorage();
+        state.learnIndex = 0;
+        state.selectedChunkIndex = 0;
+        renderModalWordList();
+        renderDbSearchResults();
+        renderLearnMode();
+        initQuizSession();
+        playSfx('correct');
+        launchConfetti();
+        showToast(`🎓 ${graduatedCount} 個單字全部畢業！已自動為你換上 5 個新挑戰單字！`, 'success');
+      } else {
+        showToast('🏆 你已經精通目前清單的全部單字囉！請點右上角「新增／管理單字」挑選新字！', 'success');
+      }
     }
 
     /**
@@ -2396,32 +2747,53 @@
         state.selectedChunkIndex = 0;
       }
 
-      // 更新數量、集星進度與目前位置
+      // 更新數量、集星與精通進度
       document.getElementById('totalWordCount').textContent = state.words.length;
       document.getElementById('learnProgressText').textContent = `第 ${state.learnIndex + 1} / ${state.words.length} 個`;
-      const masteredCount = state.words.filter(w => state.spokenMastered.has(w.word.toLowerCase())).length;
+      const spokenCount = state.words.filter(w => state.spokenMastered.has(w.word.toLowerCase())).length;
+      const masteredCount = state.words.filter(w => isWordMastered(w.word)).length;
       const starsEl = document.getElementById('spokenStarsText');
       if (starsEl) {
-        starsEl.textContent = `口說集星 ${masteredCount} / ${state.words.length} ⭐`;
+        starsEl.textContent = `口說集星 ${spokenCount} / ${state.words.length} ⭐`;
+      }
+      const masteredEl = document.getElementById('masteredCountText');
+      if (masteredEl) {
+        masteredEl.textContent = `已精通 ${masteredCount} / ${state.words.length} 🏆`;
+      }
+      const gradBtn = document.getElementById('graduateMasteredBtn');
+      if (gradBtn) {
+        gradBtn.classList.toggle('hidden', masteredCount === 0);
+        gradBtn.textContent = `🎓 讓 ${masteredCount} 個已精通畢業`;
       }
 
-      // 渲染上方單字選擇膠囊列（已通過口說跟讀的單字會點亮 ⭐）
+      // 渲染上方單字選擇膠囊列（已精通顯示 👑、口說過關顯示 ⭐、測驗答對顯示 ✅）
       const selectorBar = document.getElementById('wordSelectorBar');
       selectorBar.innerHTML = '';
       state.words.forEach((w, idx) => {
         const active = idx === state.learnIndex;
-        const isStarred = state.spokenMastered.has(w.word.toLowerCase());
+        const lw = w.word.toLowerCase();
+        const mastered = isWordMastered(w.word);
+        const isStarred = state.spokenMastered.has(lw);
+        const isQuizPassed = state.quizMastered.has(lw);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className =
           'shrink-0 px-4 py-2 rounded-2xl font-bold text-base flex items-center gap-1.5 transition-all border-2 ' +
           (active
             ? 'bg-amber-400 text-slate-900 border-amber-500 shadow-sm scale-[1.02]'
-            : isStarred
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-              : 'bg-amber-50/70 text-slate-600 border-transparent hover:bg-amber-100');
-        const starBadge = isStarred ? '<span title="已完成口說跟讀">⭐</span>' : '';
-        btn.innerHTML = `<span>${escapeHtml(w.emoji || '📘')}</span><span>${escapeHtml(w.word)}</span>${starBadge}`;
+            : mastered
+              ? 'bg-purple-50 text-purple-800 border-purple-300 hover:bg-purple-100'
+              : isStarred
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                : 'bg-amber-50/70 text-slate-600 border-transparent hover:bg-amber-100');
+        const statusBadge = mastered
+          ? '<span title="口說＋拼字皆過關（已精通）">👑</span>'
+          : isStarred
+            ? '<span title="已完成口說跟讀">⭐</span>'
+            : isQuizPassed
+              ? '<span title="已答對拼字測驗">✅</span>'
+              : '';
+        btn.innerHTML = `<span>${escapeHtml(sanitizeEmoji(w.emoji))}</span><span>${escapeHtml(w.word)}</span>${statusBadge}`;
         btn.addEventListener('click', () => {
           playSfx('pop');
           resetSpeechFeedback();
@@ -2434,7 +2806,7 @@
       });
 
       // 更新卡片基本資訊
-      document.getElementById('learnEmoji').textContent = item.emoji || '📘';
+      document.getElementById('learnEmoji').textContent = sanitizeEmoji(item.emoji);
       document.getElementById('learnChinese').textContent = item.chinese;
       document.getElementById('learnKK').textContent = item.kk;
       document.getElementById('learnSyllables').textContent = `音節：${item.syllables || item.word}`;
@@ -2531,8 +2903,20 @@
       return copy;
     }
 
+    function buildQuizOrder() {
+      const allIndices = state.words.map((_, i) => i);
+      if (!state.quiz.unmasteredOnly) {
+        return shuffleArray(allIndices);
+      }
+      const unmastered = allIndices.filter(i => !isWordMastered(state.words[i].word));
+      if (unmastered.length === 0) {
+        return shuffleArray(allIndices);
+      }
+      return shuffleArray(unmastered);
+    }
+
     function initQuizSession() {
-      state.quiz.order = shuffleArray(state.words.map((_, i) => i));
+      state.quiz.order = buildQuizOrder();
       state.quiz.currentPos = 0;
       state.quiz.score = 0;
       state.quiz.streak = 0;
@@ -2579,7 +2963,22 @@
       // 更新計分板
       document.getElementById('quizScore').textContent = state.quiz.score;
       document.getElementById('quizStreak').textContent = `${state.quiz.streak} 🔥`;
-      document.getElementById('quizProgress').textContent = `${state.quiz.currentPos + 1} / ${state.words.length}`;
+      const quizTotal = state.quiz.order.length || state.words.length;
+      document.getElementById('quizProgress').textContent = `${state.quiz.currentPos + 1} / ${quizTotal}`;
+
+      // 更新「只考還沒精通的字」按鈕樣式
+      const unmasteredBtn = document.getElementById('quizUnmasteredOnlyBtn');
+      if (unmasteredBtn) {
+        const unmasteredCount = state.words.filter(w => !isWordMastered(w.word)).length;
+        unmasteredBtn.className =
+          'px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold border-2 transition-all ' +
+          (state.quiz.unmasteredOnly
+            ? 'bg-amber-400 text-slate-900 border-amber-500 shadow-sm'
+            : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-amber-50');
+        unmasteredBtn.textContent = state.quiz.unmasteredOnly
+          ? `💪 只考未精通 (${unmasteredCount}字) ✓`
+          : `💪 只考還沒精通的字 (${unmasteredCount}字)`;
+      }
 
       // 更新作答方式切換樣式
       document.getElementById('modeTilesBtn').className =
@@ -2593,7 +2992,7 @@
       document.getElementById('quizTypeArea').classList.toggle('hidden', isTiles);
 
       // 更新題目中文與圖示
-      document.getElementById('quizEmoji').textContent = wordObj.emoji || '📘';
+      document.getElementById('quizEmoji').textContent = sanitizeEmoji(wordObj.emoji);
       document.getElementById('quizChinese').textContent = wordObj.chinese;
 
       // 渲染已選積木放置槽
@@ -2670,11 +3069,20 @@
       if (isCorrect) {
         state.quiz.score += 10;
         state.quiz.streak += 1;
+        const wasMasteredBefore = isWordMastered(target);
+        state.quizMastered.add(target);
+        saveQuizMasteredToStorage();
+        const newlyMastered = !wasMasteredBefore && isWordMastered(target);
+
         playSfx('correct');
         launchConfetti();
         cardEl.classList.remove('animate-shake');
         cardEl.classList.add('animate-celebrate');
         setTimeout(() => cardEl.classList.remove('animate-celebrate'), 500);
+
+        const masteryNotice = newlyMastered
+          ? '<div class="inline-block px-3.5 py-1 rounded-full bg-purple-100 text-purple-800 font-black text-sm border border-purple-300">👑 口說＋拼字都過關！這個單字已精通 🏆</div>'
+          : '';
 
         feedbackEl.className = 'mt-4 rounded-3xl p-5 text-center space-y-3 bg-emerald-50 border-2 border-emerald-300';
         feedbackEl.innerHTML = `
@@ -2682,6 +3090,7 @@
           <div class="text-2xl sm:text-3xl font-black text-slate-800 tracking-wide">
             ${escapeHtml(wordObj.word)} <span class="text-purple-700 text-xl font-bold ml-1">${escapeHtml(wordObj.kk)}</span>
           </div>
+          ${masteryNotice}
           <p class="text-slate-600 font-bold">+10 分！（目前連對 ${state.quiz.streak} 題 🔥）</p>
           <button id="nextQuizBtn" type="button" class="btn-3d mt-2 px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-lg border-b-4 border-emerald-700">
             下一題 ➡️
@@ -2725,7 +3134,7 @@
           playSfx('pop');
           state.quiz.currentPos += 1;
           if (state.quiz.currentPos >= state.quiz.order.length) {
-            state.quiz.order = shuffleArray(state.words.map((_, i) => i));
+            state.quiz.order = buildQuizOrder();
             state.quiz.currentPos = 0;
             showToast('🌟 完成一輪測驗囉！重新洗牌再挑戰！', 'success');
           }
@@ -2809,9 +3218,11 @@
         return {
           word: item.word.trim(),
           chinese: item.chinese.trim(),
-          emoji: item.emoji || '📘',
+          emoji: sanitizeEmoji(item.emoji),
           kk: item.kk || '',
           syllables: item.syllables || item.word.trim(),
+          level: item.level || '',
+          topic: item.topic || '',
           chunks: normalizedChunks,
           sentence: item.sentence || `This is ${item.word.trim()}.`,
           sentenceZh: item.sentenceZh || `這是${item.chinese.trim()}。`
@@ -3271,10 +3682,16 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
     document.addEventListener('DOMContentLoaded', () => {
       loadWordsFromStorage();
       loadSpokenStarsFromStorage();
+      loadQuizMasteredFromStorage();
       updateApiKeyStatusUI();
       renderLearnMode();
       initQuizSession();
       loadBuiltInWordDB();
+
+      const graduateBtn = document.getElementById('graduateMasteredBtn');
+      if (graduateBtn) {
+        graduateBtn.addEventListener('click', handleGraduateMasteredWords);
+      }
 
       // 分頁切換
       document.getElementById('tabLearnBtn').addEventListener('click', () => {
@@ -3320,6 +3737,26 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
       });
 
       // 測驗模式事件
+      const quizUnmasteredBtn = document.getElementById('quizUnmasteredOnlyBtn');
+      if (quizUnmasteredBtn) {
+        quizUnmasteredBtn.addEventListener('click', () => {
+          playSfx('pop');
+          const unmasteredCount = state.words.filter(w => !isWordMastered(w.word)).length;
+          if (!state.quiz.unmasteredOnly && unmasteredCount === 0) {
+            showToast('🏆 目前清單的單字都已經精通囉！先幫你全部複習', 'info');
+            return;
+          }
+          state.quiz.unmasteredOnly = !state.quiz.unmasteredOnly;
+          initQuizSession();
+          showToast(
+            state.quiz.unmasteredOnly
+              ? `💪 已切換：只考還沒精通的 ${unmasteredCount} 個字！`
+              : '📚 已切換：測驗清單內全部單字',
+            'info'
+          );
+        });
+      }
+
       document.getElementById('modeTilesBtn').addEventListener('click', () => {
         state.quiz.inputMode = 'tiles';
         renderQuizUI();
@@ -3417,6 +3854,8 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
         updateApiKeyStatusUI();
         showToast('已清除本機儲存的 API Key', 'info');
       });
+
+      document.getElementById('copyShareLinkBtn').addEventListener('click', handleCopyShareLink);
 
       document.getElementById('exportWordsBtn').addEventListener('click', () => {
         copyTextFallback(
