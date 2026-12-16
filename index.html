@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KK 音標＋自然發音互動點讀機 v2（含語音跟讀）</title>
+  <title>KK 音標＋自然發音互動點讀機 v3（內建 3,000 字庫＋語音跟讀）</title>
   <!-- 載入 Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- 載入圓潤活潑字體 (Fredoka + Noto Sans TC) -->
@@ -527,16 +527,21 @@
 
       <!-- Modal 內容 -->
       <div class="p-5 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-        <!-- 方法一：輸入英文單字，一鍵複製 AI 提示詞 或 自訂 API Key 自動建立 -->
+        <!-- 方法一：輸入英文單字，秒查內建 3,000 字庫 或 AI 自動建立 -->
         <div class="rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-200 p-4 sm:p-5 space-y-3">
-          <div class="flex items-center gap-2">
-            <span class="text-xl">🪄</span>
-            <h4 class="font-black text-emerald-800 text-base sm:text-lg">
-              輸入英文單字，快速建立點讀卡！
-            </h4>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">🪄</span>
+              <h4 class="font-black text-emerald-800 text-base sm:text-lg">
+                輸入英文單字，秒查字庫或 AI 建立！
+              </h4>
+            </div>
+            <span id="builtInDbBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white text-emerald-700 border border-emerald-300">
+              📚 內建字庫載入中...
+            </span>
           </div>
           <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            輸入想學的單字（可用逗號隔開）：可直接<strong>免費複製 AI 提示詞</strong>貼給 ChatGPT／Gemini 產出 JSON，或在下方設定自己的 Gemini API Key 一鍵自動建立。
+            輸入想學的單字（可用逗號隔開）：<strong>優先從內建大字庫 0.01 秒免費加入</strong>；若字庫沒有，可複製 AI 提示詞免費產出，或用本機 Gemini API Key 自動補查。
           </p>
           <input
             id="quickWordInput"
@@ -546,19 +551,19 @@
           />
           <div class="flex flex-col sm:flex-row gap-2.5">
             <button
+              id="aiGenerateWordBtn"
+              type="button"
+              class="btn-3d flex-1 px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-300 disabled:border-slate-400 text-white font-black text-sm sm:text-base border-b-4 border-emerald-700 inline-flex items-center justify-center gap-1.5"
+            >
+              <span id="aiGenerateBtnText">⚡ 立即查詢並加入</span>
+            </button>
+            <button
               id="copyAiPromptBtn"
               type="button"
               class="btn-3d flex-1 px-4 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-black text-sm sm:text-base border-b-4 border-sky-700 inline-flex items-center justify-center gap-1.5"
             >
               <span>📋</span>
-              <span>一鍵複製 AI 提示詞（免費免設定）</span>
-            </button>
-            <button
-              id="aiGenerateWordBtn"
-              type="button"
-              class="btn-3d flex-1 px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-300 disabled:border-slate-400 text-white font-black text-sm sm:text-base border-b-4 border-emerald-700 inline-flex items-center justify-center gap-1.5"
-            >
-              <span id="aiGenerateBtnText">✨ 用 API Key 自動建立</span>
+              <span>一鍵複製 AI 提示詞</span>
             </button>
           </div>
           <p id="aiStatusMsg" class="hidden text-sm font-bold"></p>
@@ -566,12 +571,12 @@
           <!-- 可折疊：本機自訂 Gemini API Key -->
           <details id="apiKeyDetails" class="rounded-2xl bg-white/80 border border-emerald-200 p-3">
             <summary class="cursor-pointer font-bold text-emerald-800 text-xs sm:text-sm select-none flex items-center justify-between">
-              <span>🔑 進階：設定自己的 Gemini API Key（僅存於本機瀏覽器）</span>
+              <span>🔑 進階：設定自己的 Gemini API Key（冷門字自動補查，僅存本機）</span>
               <span id="apiKeyStatusBadge" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">未設定</span>
             </summary>
             <div class="mt-3 space-y-2.5">
               <p class="text-xs text-slate-500 leading-relaxed">
-                金鑰只會安全保存在你這台裝置的瀏覽器（localStorage），不會上傳或公開。可至 Google AI Studio 免費申請。
+                內建字庫的單字完全不用金鑰即可秒加！若常需要查詢字庫以外的冷門字，可填入自己的 Gemini API Key（僅存本機 localStorage）。
               </p>
               <div class="flex flex-col sm:flex-row gap-2">
                 <input
@@ -600,6 +605,34 @@
               </div>
             </div>
           </details>
+        </div>
+
+        <!-- 內建大字庫即時搜尋／快選區塊 -->
+        <div id="builtInDbSearchSection" class="rounded-3xl bg-amber-50/80 border-2 border-amber-200 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">📚</span>
+              <h4 class="font-black text-amber-900 text-base sm:text-lg">
+                內建大字庫即時搜尋／快選
+              </h4>
+            </div>
+            <button
+              id="dbRandomAddBtn"
+              type="button"
+              class="btn-3d px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-xs sm:text-sm border-b-2 border-amber-600"
+            >
+              🎲 隨機抽 5 字加入
+            </button>
+          </div>
+          <input
+            id="dbSearchInput"
+            type="text"
+            placeholder="輸入英文或中文搜尋（例如：apple、動物、水、eight）..."
+            class="w-full px-4 py-2.5 rounded-2xl border-2 border-amber-300 focus:border-amber-500 focus:outline-none bg-white text-sm sm:text-base font-bold text-slate-800"
+          />
+          <div id="dbSearchResults" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+            <!-- JS 動態顯示符合的內建單字 -->
+          </div>
         </div>
 
         <!-- 方法二：進階手動貼上 JSON 匯入（預設收合） -->
@@ -702,6 +735,9 @@
   >
     提示訊息
   </div>
+
+  <!-- 優先以 defer 載入 words_db.js（支援 GitHub Pages 與本機雙擊免 CORS），若無則於下方非同步讀取 words_db.json -->
+  <script src="words_db.js" defer></script>
 
   <script>
     /**
@@ -828,6 +864,9 @@
      */
     const state = {
       words: [],
+      builtInDbMap: new Map(),
+      builtInDbList: [],
+      builtInDbLoaded: false,
       spokenMastered: new Set(),
       currentTab: 'learn',
       learnIndex: 0,
@@ -918,6 +957,182 @@
       } catch (err) {
         console.warn('儲存本機 API Key 失敗：', err);
       }
+    }
+
+    // 載入內建大字庫（優先讀取 words_db.js，若無則非同步讀取同目錄 words_db.json，失敗時靜默降級）
+    function indexBuiltInWordList(rawArr) {
+      if (!Array.isArray(rawArr) || rawArr.length === 0) return;
+      state.builtInDbMap.clear();
+      const list = [];
+      rawArr.forEach(item => {
+        if (!item || typeof item !== 'object' || !item.word || !Array.isArray(item.chunks) || item.chunks.length === 0) {
+          return;
+        }
+        const key = String(item.word).trim().toLowerCase();
+        if (!key || state.builtInDbMap.has(key)) return;
+        state.builtInDbMap.set(key, item);
+        list.push(item);
+      });
+      state.builtInDbList = list;
+      state.builtInDbLoaded = true;
+      updateBuiltInDbUI();
+    }
+
+    async function loadBuiltInWordDB() {
+      // 1. 若已由 words_db.js 載入（本機雙擊與線上皆可用）
+      if (Array.isArray(window.KK_WORDS_DB) && window.KK_WORDS_DB.length > 0) {
+        indexBuiltInWordList(window.KK_WORDS_DB);
+        return;
+      }
+
+      // 2. 否則非同步讀取同目錄下的 words_db.json
+      try {
+        const resp = await fetch('./words_db.json', { cache: 'default' });
+        if (!resp.ok) {
+          updateBuiltInDbUI();
+          return;
+        }
+        const data = await resp.json();
+        if (Array.isArray(data) && data.length > 0) {
+          indexBuiltInWordList(data);
+          return;
+        }
+      } catch (err) {
+        // 靜默降級（例如尚未產生 words_db.json 或離線本機無 words_db.js）
+      }
+      updateBuiltInDbUI();
+    }
+
+    function updateBuiltInDbUI() {
+      const badge = document.getElementById('builtInDbBadge');
+      const section = document.getElementById('builtInDbSearchSection');
+      const count = state.builtInDbList.length;
+
+      if (badge) {
+        if (count > 0) {
+          badge.textContent = `📚 已載入內建 ${count.toLocaleString()} 字（免金鑰秒查）`;
+          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-white text-emerald-700 border border-emerald-300';
+        } else {
+          badge.textContent = '📚 尚未載入外部字庫檔';
+          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 border border-slate-200';
+        }
+      }
+      if (section) {
+        section.classList.toggle('hidden', count === 0);
+      }
+      if (count > 0) {
+        renderDbSearchResults();
+      }
+    }
+
+    function addWordsIntoActiveDeck(wordItems, jumpToLast = true) {
+      if (!Array.isArray(wordItems) || wordItems.length === 0) return [];
+      const normalized = validateAndNormalizeWords(wordItems);
+      normalized.forEach(newW => {
+        const existingIdx = state.words.findIndex(
+          w => w.word.toLowerCase() === newW.word.toLowerCase()
+        );
+        if (existingIdx >= 0) {
+          state.words[existingIdx] = newW;
+        } else {
+          state.words.push(newW);
+        }
+      });
+      saveWordsToStorage();
+      if (jumpToLast) {
+        const lastKey = normalized[normalized.length - 1].word.toLowerCase();
+        const targetIdx = state.words.findIndex(w => w.word.toLowerCase() === lastKey);
+        state.learnIndex = targetIdx >= 0 ? targetIdx : state.words.length - 1;
+        state.selectedChunkIndex = 0;
+      }
+      renderModalWordList();
+      renderDbSearchResults();
+      renderLearnMode();
+      initQuizSession();
+      return normalized;
+    }
+
+    function renderDbSearchResults() {
+      const container = document.getElementById('dbSearchResults');
+      if (!container) return;
+      if (state.builtInDbList.length === 0) {
+        container.innerHTML = '';
+        return;
+      }
+
+      const query = (document.getElementById('dbSearchInput')?.value || '').trim().toLowerCase();
+      const activeSet = new Set(state.words.map(w => w.word.toLowerCase()));
+
+      let matches = [];
+      if (!query) {
+        // 未輸入關鍵字時顯示精選熱門入門字（優先未加入清單的字）
+        const notAdded = state.builtInDbList.filter(w => !activeSet.has(w.word.toLowerCase()));
+        matches = (notAdded.length >= 16 ? notAdded : state.builtInDbList).slice(0, 24);
+      } else {
+        const prefixHits = [];
+        const otherHits = [];
+        for (const item of state.builtInDbList) {
+          const wLow = item.word.toLowerCase();
+          const zhLow = (item.chinese || '').toLowerCase();
+          if (wLow.startsWith(query)) {
+            prefixHits.push(item);
+          } else if (wLow.includes(query) || zhLow.includes(query)) {
+            otherHits.push(item);
+          }
+          if (prefixHits.length + otherHits.length >= 40) break;
+        }
+        matches = [...prefixHits, ...otherHits].slice(0, 30);
+      }
+
+      container.innerHTML = '';
+      if (matches.length === 0) {
+        container.innerHTML = '<div class="col-span-full text-center py-4 text-sm font-bold text-slate-500">內建字庫找不到符合的單字，可在上方輸入並用 AI 提示詞或 API Key 建立喔！</div>';
+        return;
+      }
+
+      matches.forEach(item => {
+        const alreadyIn = activeSet.has(item.word.toLowerCase());
+        const card = document.createElement('div');
+        card.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white border border-amber-200 shadow-sm';
+        card.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span>${escapeHtml(item.emoji || '📘')}</span>
+              <span class="font-black text-slate-800 truncate">${escapeHtml(item.word)}</span>
+              <span class="text-xs font-bold text-purple-600 truncate">${escapeHtml(item.kk || '')}</span>
+            </div>
+            <div class="text-xs font-medium text-slate-500 truncate">${escapeHtml(item.chinese || '')}</div>
+          </div>
+          <button type="button" class="shrink-0 px-2.5 py-1.5 rounded-xl font-bold text-xs transition-all ${
+            alreadyIn
+              ? 'bg-emerald-100 text-emerald-700 cursor-default'
+              : 'bg-amber-400 hover:bg-amber-500 text-slate-900'
+          }">${alreadyIn ? '✅ 已加入' : '➕ 加入'}</button>
+        `;
+        const addBtn = card.querySelector('button');
+        if (addBtn && !alreadyIn) {
+          addBtn.addEventListener('click', () => {
+            playSfx('pop');
+            addWordsIntoActiveDeck([item], true);
+            showToast(`⚡ 已秒速加入「${item.word}」！`, 'success');
+          });
+        }
+        container.appendChild(card);
+      });
+    }
+
+    function handleRandomAddFromDb() {
+      if (state.builtInDbList.length === 0) return;
+      const activeSet = new Set(state.words.map(w => w.word.toLowerCase()));
+      const candidates = state.builtInDbList.filter(w => !activeSet.has(w.word.toLowerCase()));
+      if (candidates.length === 0) {
+        showToast('內建字庫的單字都已經在你的清單裡囉！', 'info');
+        return;
+      }
+      const picked = shuffleArray(candidates).slice(0, 5);
+      addWordsIntoActiveDeck(picked, true);
+      playSfx('correct');
+      showToast(`🎲 已隨機加入 5 個單字：${picked.map(w => w.word).join('、')}！`, 'success');
     }
 
     /**
@@ -2555,6 +2770,7 @@
             saveWordsToStorage();
             state.learnIndex = Math.min(state.learnIndex, state.words.length - 1);
             renderModalWordList();
+            renderDbSearchResults();
             renderLearnMode();
             initQuizSession();
             showToast(`已刪除單字「${w.word}」`, 'info');
@@ -2791,6 +3007,9 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
       }
     }
 
+    // 選用：若有架設雲端中繼站可填入網址（預設空字串，優先使用內建 3,000 字庫與本機 API Key）
+    const CLOUD_RELAY_URL = '';
+
     async function handleAIGenerateWords() {
       const inputEl = document.getElementById('quickWordInput');
       const btnEl = document.getElementById('aiGenerateWordBtn');
@@ -2812,27 +3031,58 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
 
       if (wordList.length === 0) return;
 
+      // 1. 優先 0.01 秒查詢內建大字庫（免金鑰、免等待！）
+      const instantHits = [];
+      const missingWords = [];
+      wordList.forEach(w => {
+        const hit = state.builtInDbMap.get(w.toLowerCase());
+        if (hit) {
+          instantHits.push(hit);
+        } else {
+          missingWords.push(w);
+        }
+      });
+
+      if (instantHits.length > 0) {
+        addWordsIntoActiveDeck(instantHits, true);
+      }
+
+      // 若全部單字皆在內建字庫命中，直接秒速完成並發音！
+      if (missingWords.length === 0) {
+        inputEl.value = '';
+        statusEl.className = 'hidden';
+        document.getElementById('importModal').classList.add('hidden');
+        showToast(`⚡ 已從內建字庫秒速加入：${instantHits.map(w => w.word).join('、')}！`, 'success');
+        speakEnglish(state.words[state.learnIndex].word, document.getElementById('speakWordBtn'));
+        return;
+      }
+
+      // 2. 針對內建字庫沒有的單字，檢查雲端中繼站或本機 Gemini API Key
       const apiKey = getSavedGeminiApiKey();
-      if (!apiKey) {
+      if (!CLOUD_RELAY_URL && !apiKey) {
+        inputEl.value = missingWords.join(', ');
         const keyDetails = document.getElementById('apiKeyDetails');
         if (keyDetails) keyDetails.open = true;
-        statusEl.textContent = '💡 尚未設定 Gemini API Key！請按左邊「📋 一鍵複製 AI 提示詞」免費產出，或在下方貼上你自己的 Gemini API Key 後儲存。';
+        const hitPrefix = instantHits.length > 0
+          ? `✅ 已秒速加入「${instantHits.map(w => w.word).join('、')}」！另外 `
+          : '';
+        statusEl.textContent = `${hitPrefix}「${missingWords.join('、')}」不在內建字庫中，可按右邊「📋 一鍵複製 AI 提示詞」免費產出，或在下方設定自己的 Gemini API Key 自動補查。`;
         statusEl.className = 'text-sm font-bold text-amber-700';
         return;
       }
 
-      // 切換為載入中狀態
+      // 切換為載入中狀態（只向 API 補查 missingWords，省時省額度）
       btnEl.disabled = true;
-      btnTextEl.textContent = '⏳ 正在製作點讀卡...';
-      statusEl.textContent = `正在幫「${wordList.join('、')}」分析 KK 音標與自然發音規則，請稍候幾秒...`;
+      btnTextEl.textContent = '⏳ 正在補查冷門字...';
+      statusEl.textContent = `正在幫字庫外單字「${missingWords.join('、')}」分析 KK 音標與自然發音規則，請稍候幾秒...`;
       statusEl.className = 'text-sm font-bold text-emerald-700';
 
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const apiUrl = CLOUD_RELAY_URL || `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
 
       const payload = {
         contents: [
           {
-            parts: [{ text: `請幫我建立以下英文單字的點讀資料：${wordList.join(', ')}` }]
+            parts: [{ text: `請幫我建立以下英文單字的點讀資料：${missingWords.join(', ')}` }]
           }
         ],
         systemInstruction: {
@@ -2885,39 +3135,21 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
         }
 
         const parsed = JSON.parse(jsonText);
-        const validWords = validateAndNormalizeWords(parsed);
-
-        // 加入現有單字庫（若重複則更新）
-        validWords.forEach(newW => {
-          const existingIdx = state.words.findIndex(
-            w => w.word.toLowerCase() === newW.word.toLowerCase()
-          );
-          if (existingIdx >= 0) {
-            state.words[existingIdx] = newW;
-          } else {
-            state.words.push(newW);
-          }
-        });
-
-        saveWordsToStorage();
-        state.learnIndex = state.words.length - 1;
-        state.selectedChunkIndex = 0;
-
-        renderModalWordList();
-        renderLearnMode();
-        initQuizSession();
+        const validWords = addWordsIntoActiveDeck(parsed, true);
+        const allAddedNames = [...instantHits.map(w => w.word), ...validWords.map(w => w.word)];
 
         inputEl.value = '';
         statusEl.className = 'hidden';
         document.getElementById('importModal').classList.add('hidden');
-        showToast(`成功自動建立 ${validWords.map(w => w.word).join('、')}！🎉`, 'success');
+        showToast(`成功加入 ${allAddedNames.join('、')}！🎉`, 'success');
         speakEnglish(state.words[state.learnIndex].word, document.getElementById('speakWordBtn'));
       } catch (err) {
-        statusEl.textContent = `自動建立失敗（${err.message}），請確認 API Key 與網路，或改用左邊「📋 一鍵複製 AI 提示詞」。`;
+        inputEl.value = missingWords.join(', ');
+        statusEl.textContent = `補查失敗（${err.message}），請確認 API Key 與網路，或改用「📋 一鍵複製 AI 提示詞」。`;
         statusEl.className = 'text-sm font-bold text-rose-600';
       } finally {
         btnEl.disabled = false;
-        btnTextEl.textContent = '✨ 用 API Key 自動建立';
+        btnTextEl.textContent = '⚡ 立即查詢並加入';
       }
     }
 
@@ -3042,6 +3274,7 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
       updateApiKeyStatusUI();
       renderLearnMode();
       initQuizSession();
+      loadBuiltInWordDB();
 
       // 分頁切換
       document.getElementById('tabLearnBtn').addEventListener('click', () => {
@@ -3143,6 +3376,7 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
         document.getElementById('importErrorMsg').classList.add('hidden');
         document.getElementById('aiStatusMsg').className = 'hidden';
         updateApiKeyStatusUI();
+        updateBuiltInDbUI();
         renderModalWordList();
         modal.classList.remove('hidden');
         setTimeout(() => document.getElementById('quickWordInput').focus(), 80);
@@ -3153,10 +3387,18 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
       document.getElementById('quickWordInput').addEventListener('keydown', e => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          if (getSavedGeminiApiKey()) handleAIGenerateWords();
-          else handleCopyAiPrompt();
+          handleAIGenerateWords();
         }
       });
+
+      const dbSearchInput = document.getElementById('dbSearchInput');
+      if (dbSearchInput) {
+        dbSearchInput.addEventListener('input', renderDbSearchResults);
+      }
+      const dbRandomAddBtn = document.getElementById('dbRandomAddBtn');
+      if (dbRandomAddBtn) {
+        dbRandomAddBtn.addEventListener('click', handleRandomAddFromDb);
+      }
 
       document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
         const keyVal = document.getElementById('geminiApiKeyInput').value.trim();
@@ -3217,6 +3459,7 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
         state.learnIndex = 0;
         state.selectedChunkIndex = 0;
         renderModalWordList();
+        renderDbSearchResults();
         renderLearnMode();
         initQuizSession();
         showToast('已還原為預設的 5 個單字！', 'success');
