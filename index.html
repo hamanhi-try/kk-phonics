@@ -194,7 +194,16 @@
       <!-- 單字快速選擇列 -->
       <div class="bg-white/90 rounded-3xl p-3 border-2 border-amber-200 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 px-1 mb-2">
-          <span class="text-xs font-bold text-slate-500">選擇要學習的單字（共 <span id="totalWordCount">5</span> 個）</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold text-slate-500">選擇要學習的單字（共 <span id="totalWordCount">5</span> 個）</span>
+            <select
+              id="favoriteListQuickSelect"
+              aria-label="快速切換我的最愛單字清單"
+              class="text-xs font-black px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 focus:outline-none focus:border-indigo-500 cursor-pointer max-w-[220px] sm:max-w-[270px] truncate transition-colors"
+            >
+              <option value="">📂 我的最愛清單</option>
+            </select>
+          </div>
           <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-300" id="spokenStarsText">口說集星 0 / 5 ⭐</span>
             <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-700 border border-purple-300" id="masteredCountText">已精通 0 / 5 🏆</span>
@@ -232,6 +241,9 @@
                 </span>
                 <span id="learnSyllables" class="inline-block px-3 py-1 rounded-xl bg-teal-100 text-teal-800 font-bold text-base sm:text-lg">
                   音節：gua・va
+                </span>
+                <span id="learnSpokenBestBadge" class="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 font-bold text-sm sm:text-base">
+                  🎙️ 尚未口說評分
                 </span>
               </div>
             </div>
@@ -665,6 +677,27 @@
           </div>
         </div>
 
+        <!-- 我的最愛單字清單（1～10 關卡插槽） -->
+        <div id="favoriteListsPanel" class="rounded-3xl bg-indigo-50/80 border-2 border-indigo-200 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">⭐</span>
+              <h4 class="font-black text-indigo-900 text-base sm:text-lg">
+                我的最愛單字清單（1～10）
+              </h4>
+            </div>
+            <span id="favoriteListsCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white text-indigo-700 border border-indigo-300">
+              已建立 0 / 10 組
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            可把不同單元或每週要考的單字存成 10 組關卡清單，點「▶️ 載入練習」或用主畫面的「📂 我的最愛清單」選單一秒切換！
+          </p>
+          <div id="favoriteListsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1">
+            <!-- JS 動態渲染 1～10 號最愛單字清單 -->
+          </div>
+        </div>
+
         <!-- 方法二：進階手動貼上 JSON 匯入（預設收合） -->
         <details id="jsonImportDetails" class="rounded-2xl border-2 border-slate-200 bg-slate-50/60 p-3.5 sm:p-4">
           <summary class="cursor-pointer font-bold text-slate-600 hover:text-slate-800 text-sm sm:text-base select-none">
@@ -784,8 +817,23 @@
      */
     const STORAGE_KEY = 'tw_kk_phonics_words_v1';
     const SPOKEN_STARS_KEY = 'tw_kk_spoken_stars_v1';
+    const SPOKEN_RECORDS_KEY = 'tw_kk_spoken_records_v1';
     const QUIZ_MASTERED_KEY = 'tw_kk_quiz_mastered_v1';
+    const FAVORITE_LISTS_KEY = 'tw_kk_favorite_lists_v1';
     const GEMINI_API_KEY_STORAGE = 'tw_kk_gemini_api_key_v1';
+
+    const DEFAULT_FAVORITE_LIST_NAMES = [
+      '🌟 第 1 關：暖身起跑包',
+      '🍎 第 2 關：生活小達人',
+      '🦁 第 3 關：動物探險隊',
+      '🏫 第 4 關：校園小尖兵',
+      '🎯 第 5 關：期中大挑戰',
+      '🌈 第 6 關：彩虹進階包',
+      '🚀 第 7 關：拼字小火箭',
+      '⚡ 第 8 關：閃電記憶王',
+      '🔥 第 9 關：魔王特訓營',
+      '🏆 第 10 關：期末總冠軍'
+    ];
 
     // Emoji 防呆過濾：排除誤填的英文字母、外文、音標斜線或異常長字串，同時保留正常數字鍵帽與家族複合 Emoji
     function sanitizeEmoji(rawEmoji) {
@@ -924,7 +972,13 @@
       dbFilterLevel: 'elementary', // 'elementary' | 'junior' | 'advanced' | 'all'
       dbFilterTopic: 'all',
       spokenMastered: new Set(),
+      spokenRecords: {}, // { [wordLower]: { stars: 1..5, score: 60..100 } }
       quizMastered: new Set(),
+      favoriteLists: [], // 10 組固定插槽 { id: 1..10, name, words }
+      activeFavoriteListId: null,
+      favoriteOverwritePendingId: null,
+      favoriteOverwriteTimer: null,
+      favoriteEditingId: null,
       currentTab: 'learn',
       learnIndex: 0,
       selectedChunkIndex: 0,
@@ -991,27 +1045,98 @@
       }
     }
 
+    function rebuildSpokenMasteredSet() {
+      const passed = new Set();
+      Object.entries(state.spokenRecords).forEach(([lw, rec]) => {
+        if (rec && Number(rec.stars) >= 3) {
+          passed.add(lw);
+        }
+      });
+      state.spokenMastered = passed;
+    }
+
+    function getWordSpokenRecord(word) {
+      const lw = String(word || '').trim().toLowerCase();
+      if (!lw) return null;
+      const rec = state.spokenRecords[lw];
+      if (!rec || !rec.stars) return null;
+      return rec;
+    }
+
+    function updateWordSpokenRecord(word, stars, score) {
+      const lw = String(word || '').trim().toLowerCase();
+      if (!lw || stars < 1) {
+        return { prev: null, next: null, isNewBest: false, isNewlyPassed: false };
+      }
+      const prev = state.spokenRecords[lw]
+        ? { stars: Number(state.spokenRecords[lw].stars) || 0, score: Number(state.spokenRecords[lw].score) || 0 }
+        : { stars: 0, score: 0 };
+      const cleanStars = Math.max(1, Math.min(5, Math.round(stars)));
+      const cleanScore = Math.max(60, Math.min(100, Math.round(score)));
+      const next = {
+        stars: Math.max(prev.stars, cleanStars),
+        score: Math.max(prev.score, cleanScore)
+      };
+      const isNewBest = next.stars > prev.stars || next.score > prev.score;
+      const isNewlyPassed = prev.stars < 3 && next.stars >= 3;
+      state.spokenRecords[lw] = next;
+      rebuildSpokenMasteredSet();
+      saveSpokenStarsToStorage();
+      return { prev, next, isNewBest, isNewlyPassed };
+    }
+
     function loadSpokenStarsFromStorage() {
+      const records = {};
       try {
-        const saved = localStorage.getItem(SPOKEN_STARS_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            state.spokenMastered = new Set(parsed.map(w => String(w).toLowerCase()));
-            return;
+        const savedRecords = localStorage.getItem(SPOKEN_RECORDS_KEY);
+        if (savedRecords) {
+          const parsed = JSON.parse(savedRecords);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            Object.entries(parsed).forEach(([k, v]) => {
+              const lw = String(k || '').trim().toLowerCase();
+              const stars = Number(v && v.stars);
+              const score = Number(v && v.score);
+              if (lw && stars >= 1 && stars <= 5) {
+                records[lw] = {
+                  stars: Math.round(stars),
+                  score: Number.isFinite(score) ? Math.max(60, Math.min(100, Math.round(score))) : (stars >= 5 ? 96 : stars * 10 + 45)
+                };
+              }
+            });
           }
         }
       } catch (err) {
-        console.warn('讀取口說集星紀錄失敗：', err);
+        console.warn('讀取口說評分紀錄失敗：', err);
       }
-      state.spokenMastered = new Set();
+
+      // 向下相容舊版 tw_kk_spoken_stars_v1 紀錄（預設補為 3 顆星 80 分以保留原有精通進度）
+      try {
+        const legacySaved = localStorage.getItem(SPOKEN_STARS_KEY);
+        if (legacySaved) {
+          const parsed = JSON.parse(legacySaved);
+          if (Array.isArray(parsed)) {
+            parsed.forEach(w => {
+              const lw = String(w || '').trim().toLowerCase();
+              if (lw && !records[lw]) {
+                records[lw] = { stars: 3, score: 80 };
+              }
+            });
+          }
+        }
+      } catch (err) {
+        console.warn('讀取舊版口說集星紀錄失敗：', err);
+      }
+
+      state.spokenRecords = records;
+      rebuildSpokenMasteredSet();
     }
 
     function saveSpokenStarsToStorage() {
       try {
+        localStorage.setItem(SPOKEN_RECORDS_KEY, JSON.stringify(state.spokenRecords));
         localStorage.setItem(SPOKEN_STARS_KEY, JSON.stringify([...state.spokenMastered]));
       } catch (err) {
-        console.warn('儲存口說集星紀錄失敗：', err);
+        console.warn('儲存口說評分紀錄失敗：', err);
       }
     }
 
@@ -1039,10 +1164,63 @@
       }
     }
 
-    // 同時取得「口說 ⭐」且「測驗拼字答對」即視為 🏆 已精通
+    function createDefaultFavoriteLists() {
+      return DEFAULT_FAVORITE_LIST_NAMES.map((name, idx) => ({
+        id: idx + 1,
+        name,
+        words: []
+      }));
+    }
+
+    function loadFavoriteListsFromStorage() {
+      const defaults = createDefaultFavoriteLists();
+      try {
+        const saved = localStorage.getItem(FAVORITE_LISTS_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            const byId = new Map();
+            parsed.forEach((slot, idx) => {
+              if (!slot || typeof slot !== 'object') return;
+              const slotId = Number(slot.id) >= 1 && Number(slot.id) <= 10 ? Math.round(Number(slot.id)) : (idx + 1);
+              if (slotId >= 1 && slotId <= 10 && !byId.has(slotId)) {
+                byId.set(slotId, slot);
+              }
+            });
+            state.favoriteLists = defaults.map(def => {
+              const savedSlot = byId.get(def.id);
+              if (!savedSlot) return def;
+              const name = String(savedSlot.name || '').trim() || def.name;
+              const words = Array.isArray(savedSlot.words)
+                ? savedSlot.words
+                    .filter(w => w && typeof w === 'object' && w.word && Array.isArray(w.chunks) && w.chunks.length > 0)
+                    .map(w => ({ ...w, emoji: sanitizeEmoji(w.emoji) }))
+                : [];
+              return { id: def.id, name, words };
+            });
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('讀取我的最愛單字清單失敗，改用預設插槽：', err);
+      }
+      state.favoriteLists = defaults;
+    }
+
+    function saveFavoriteListsToStorage() {
+      try {
+        localStorage.setItem(FAVORITE_LISTS_KEY, JSON.stringify(state.favoriteLists));
+      } catch (err) {
+        console.warn('儲存我的最愛單字清單失敗：', err);
+      }
+    }
+
+    // 同時取得「口說 3 顆星以上（>= 75 分）」且「測驗拼字答對」即視為 🏆 已精通
     function isWordMastered(word) {
       const lw = String(word || '').trim().toLowerCase();
-      return Boolean(lw && state.spokenMastered.has(lw) && state.quizMastered.has(lw));
+      const rec = state.spokenRecords[lw];
+      const spokenOk = Boolean((rec && rec.stars >= 3) || state.spokenMastered.has(lw));
+      return Boolean(lw && spokenOk && state.quizMastered.has(lw));
     }
 
     function getSavedGeminiApiKey() {
@@ -1086,11 +1264,24 @@
       updateBuiltInDbUI();
     }
 
-    // 解析網址 ?words=apple,banana,tiger 自動載入專屬學習清單
+    function buildWordsShareUrl(wordList, title = '') {
+      const isHttp = /^https?:$/i.test(window.location.protocol);
+      const baseUrl = isHttp
+        ? `${window.location.origin}${window.location.pathname}`
+        : 'https://hamanhi-try.github.io/kk-phonics/';
+      const wordsParam = wordList.map(w => encodeURIComponent(String(w.word || '').trim())).filter(Boolean).join(',');
+      const cleanTitle = String(title || '').trim();
+      return cleanTitle
+        ? `${baseUrl}?words=${wordsParam}&title=${encodeURIComponent(cleanTitle)}`
+        : `${baseUrl}?words=${wordsParam}`;
+    }
+
+    // 解析網址 ?words=apple,banana,tiger&title=清單名稱 自動載入專屬學習清單
     function applyUrlWordsIfPresent() {
       try {
         const params = new URLSearchParams(window.location.search);
         const rawWordsParam = (params.get('words') || '').trim();
+        const rawTitleParam = (params.get('title') || '').trim();
         if (!rawWordsParam) return;
 
         const requested = rawWordsParam
@@ -1100,7 +1291,8 @@
         if (requested.length === 0) return;
 
         const fallbackPool = new Map();
-        [...DEFAULT_WORDS, ...state.words].forEach(w => {
+        const favoritePoolWords = state.favoriteLists.flatMap(list => Array.isArray(list.words) ? list.words : []);
+        [...DEFAULT_WORDS, ...state.words, ...favoritePoolWords].forEach(w => {
           if (w && w.word) fallbackPool.set(w.word.toLowerCase(), w);
         });
 
@@ -1118,22 +1310,29 @@
 
         if (matched.length > 0) {
           state.words = validateAndNormalizeWords(matched);
+          state.activeFavoriteListId = null;
           saveWordsToStorage();
           state.learnIndex = 0;
           state.selectedChunkIndex = 0;
+          renderFavoriteQuickSelect();
           renderLearnMode();
           initQuizSession();
           renderModalWordList();
           renderDbSearchResults();
 
-          // 清除網址上的 ?words 參數，避免之後重新整理覆蓋新的進度
+          // 清除網址上的 ?words 與 &title 參數，避免之後重新整理覆蓋新的進度
           if (window.history && typeof window.history.replaceState === 'function') {
             params.delete('words');
+            params.delete('title');
             const qs = params.toString();
             const cleanUrl = window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash;
             window.history.replaceState({}, '', cleanUrl);
           }
-          showToast(`🔗 已自動載入專屬學習清單（共 ${matched.length} 個單字）！`, 'success');
+          if (rawTitleParam) {
+            showToast(`已載入清單：《${rawTitleParam}》`, 'success');
+          } else {
+            showToast(`🔗 已自動載入專屬學習清單（共 ${matched.length} 個單字）！`, 'success');
+          }
         }
       } catch (err) {
         console.warn('解析專屬學習連結失敗：', err);
@@ -1145,16 +1344,284 @@
         showToast('目前學習清單沒有單字喔！', 'info');
         return;
       }
-      const isHttp = /^https?:$/i.test(window.location.protocol);
-      const baseUrl = isHttp
-        ? `${window.location.origin}${window.location.pathname}`
-        : 'https://hamanhi-try.github.io/kk-phonics/';
-      const wordsParam = state.words.map(w => encodeURIComponent(w.word.trim())).join(',');
-      const shareUrl = `${baseUrl}?words=${wordsParam}`;
+      const activeSlot = state.activeFavoriteListId
+        ? state.favoriteLists.find(s => s.id === state.activeFavoriteListId)
+        : null;
+      const shareUrl = buildWordsShareUrl(state.words, activeSlot ? activeSlot.name : '');
       copyTextFallback(
         shareUrl,
         `🔗 已複製 ${state.words.length} 個單字的專屬學習連結！直接貼進 LINE 就能開練`
       );
+    }
+
+    function loadFavoriteListById(slotId, closeModal = false) {
+      const slot = state.favoriteLists.find(s => s.id === Number(slotId));
+      if (!slot || !Array.isArray(slot.words) || slot.words.length === 0) {
+        showToast('這組清單還是空的喔，請先存入單字！', 'info');
+        return;
+      }
+      resetSpeechFeedback();
+      state.words = validateAndNormalizeWords(JSON.parse(JSON.stringify(slot.words)));
+      state.activeFavoriteListId = slot.id;
+      saveWordsToStorage();
+      state.learnIndex = 0;
+      state.selectedChunkIndex = 0;
+      renderFavoriteQuickSelect();
+      renderFavoriteListsPanel();
+      renderModalWordList();
+      renderDbSearchResults();
+      renderLearnMode();
+      initQuizSession();
+      if (closeModal) {
+        const modal = document.getElementById('importModal');
+        if (modal) modal.classList.add('hidden');
+      }
+      playSfx('pop');
+      showToast(`已載入清單：《${slot.name}》（共 ${state.words.length} 個字）🚀`, 'success');
+    }
+
+    function saveCurrentWordsToFavoriteSlot(slotId) {
+      const slot = state.favoriteLists.find(s => s.id === Number(slotId));
+      if (!slot) return;
+      if (!state.words || state.words.length === 0) {
+        showToast('目前沒有可存入的單字喔！', 'info');
+        return;
+      }
+
+      // 若該插槽已有單字，使用友善的兩段式點擊確認覆蓋（相容手機與 LINE 瀏覽器）
+      if (slot.words.length > 0 && state.favoriteOverwritePendingId !== slot.id) {
+        clearTimeout(state.favoriteOverwriteTimer);
+        state.favoriteOverwritePendingId = slot.id;
+        renderFavoriteListsPanel();
+        showToast(`「${slot.name}」目前有 ${slot.words.length} 個字，再點一次「確定覆蓋」即可取代！`, 'info');
+        state.favoriteOverwriteTimer = setTimeout(() => {
+          if (state.favoriteOverwritePendingId === slot.id) {
+            state.favoriteOverwritePendingId = null;
+            renderFavoriteListsPanel();
+          }
+        }, 5000);
+        return;
+      }
+
+      clearTimeout(state.favoriteOverwriteTimer);
+      state.favoriteOverwritePendingId = null;
+      slot.words = validateAndNormalizeWords(JSON.parse(JSON.stringify(state.words)));
+      state.activeFavoriteListId = slot.id;
+      saveFavoriteListsToStorage();
+      renderFavoriteListsPanel();
+      renderFavoriteQuickSelect();
+      playSfx('correct');
+      showToast(`💾 已將 ${slot.words.length} 個單字存入「${slot.name}」！`, 'success');
+    }
+
+    function renderFavoriteQuickSelect() {
+      const selectEl = document.getElementById('favoriteListQuickSelect');
+      if (!selectEl) return;
+
+      const nonEmptyLists = state.favoriteLists.filter(s => Array.isArray(s.words) && s.words.length > 0);
+      selectEl.innerHTML = '';
+
+      if (nonEmptyLists.length === 0) {
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = '📂 我的最愛清單（請至管理視窗建立）';
+        selectEl.appendChild(placeholder);
+
+        const gotoOpt = document.createElement('option');
+        gotoOpt.value = '__open_manager__';
+        gotoOpt.textContent = '✨ 前往管理視窗建立清單...';
+        selectEl.appendChild(gotoOpt);
+        selectEl.value = '';
+        return;
+      }
+
+      const defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = `📂 我的最愛清單（${nonEmptyLists.length} 組可切換）`;
+      selectEl.appendChild(defaultOpt);
+
+      nonEmptyLists.forEach(slot => {
+        const opt = document.createElement('option');
+        opt.value = String(slot.id);
+        opt.textContent = `${slot.name}（${slot.words.length} 字）`;
+        selectEl.appendChild(opt);
+      });
+
+      const activeExists = nonEmptyLists.some(s => s.id === state.activeFavoriteListId);
+      selectEl.value = activeExists ? String(state.activeFavoriteListId) : '';
+    }
+
+    function renderFavoriteListsPanel() {
+      const container = document.getElementById('favoriteListsContainer');
+      const badge = document.getElementById('favoriteListsCountBadge');
+      if (!container) return;
+
+      const filledCount = state.favoriteLists.filter(s => Array.isArray(s.words) && s.words.length > 0).length;
+      if (badge) {
+        badge.textContent = `已建立 ${filledCount} / 10 組`;
+      }
+
+      container.innerHTML = '';
+      state.favoriteLists.forEach(slot => {
+        const wordCount = Array.isArray(slot.words) ? slot.words.length : 0;
+        const isEmpty = wordCount === 0;
+        const isEditing = state.favoriteEditingId === slot.id;
+        const isPendingOverwrite = state.favoriteOverwritePendingId === slot.id;
+        const isActive = state.activeFavoriteListId === slot.id && !isEmpty;
+
+        const card = document.createElement('div');
+        card.className =
+          'rounded-2xl p-3 border-2 transition-all space-y-2 ' +
+          (isActive
+            ? 'bg-indigo-50 border-indigo-400 shadow-sm'
+            : isEmpty
+              ? 'bg-white/80 border-slate-200'
+              : 'bg-white border-indigo-200 shadow-sm');
+
+        // 頂部：清單名稱（或改名輸入框）＋ 單字數標籤
+        const headerRow = document.createElement('div');
+        headerRow.className = 'flex items-start justify-between gap-2';
+
+        if (isEditing) {
+          const editWrap = document.createElement('div');
+          editWrap.className = 'flex items-center gap-1.5 flex-1 min-w-0';
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.value = slot.name;
+          input.maxLength = 30;
+          input.placeholder = DEFAULT_FAVORITE_LIST_NAMES[slot.id - 1];
+          input.className = 'flex-1 min-w-0 px-2.5 py-1 rounded-xl border-2 border-indigo-400 focus:border-indigo-600 focus:outline-none text-xs sm:text-sm font-bold text-slate-800 bg-white';
+
+          const commitRename = () => {
+            const nextName = input.value.trim() || DEFAULT_FAVORITE_LIST_NAMES[slot.id - 1];
+            slot.name = nextName;
+            state.favoriteEditingId = null;
+            saveFavoriteListsToStorage();
+            renderFavoriteListsPanel();
+            renderFavoriteQuickSelect();
+            showToast(`✏️ 已更新清單名稱為「${nextName}」`, 'success');
+          };
+
+          input.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitRename();
+            } else if (e.key === 'Escape') {
+              state.favoriteEditingId = null;
+              renderFavoriteListsPanel();
+            }
+          });
+
+          const saveNameBtn = document.createElement('button');
+          saveNameBtn.type = 'button';
+          saveNameBtn.className = 'shrink-0 px-2.5 py-1 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-black text-xs';
+          saveNameBtn.textContent = '✓ 儲存';
+          saveNameBtn.addEventListener('click', commitRename);
+
+          const cancelNameBtn = document.createElement('button');
+          cancelNameBtn.type = 'button';
+          cancelNameBtn.className = 'shrink-0 px-2 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs';
+          cancelNameBtn.textContent = '✕';
+          cancelNameBtn.addEventListener('click', () => {
+            state.favoriteEditingId = null;
+            renderFavoriteListsPanel();
+          });
+
+          editWrap.appendChild(input);
+          editWrap.appendChild(saveNameBtn);
+          editWrap.appendChild(cancelNameBtn);
+          headerRow.appendChild(editWrap);
+          setTimeout(() => {
+            input.focus();
+            input.select();
+          }, 20);
+        } else {
+          const titleEl = document.createElement('div');
+          titleEl.className = 'font-black text-slate-800 text-xs sm:text-sm leading-snug break-words flex-1';
+          titleEl.textContent = slot.name;
+          headerRow.appendChild(titleEl);
+        }
+
+        const countBadge = document.createElement('span');
+        countBadge.className =
+          'shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full ' +
+          (isEmpty
+            ? 'bg-slate-100 text-slate-400'
+            : 'bg-indigo-100 text-indigo-700 border border-indigo-200');
+        countBadge.textContent = `${wordCount} 個字`;
+        headerRow.appendChild(countBadge);
+        card.appendChild(headerRow);
+
+        // 若有收錄單字，顯示精簡預覽文字
+        if (!isEmpty) {
+          const preview = document.createElement('div');
+          preview.className = 'text-[11px] font-bold text-slate-500 truncate';
+          const names = slot.words.slice(0, 6).map(w => w.word).join(', ');
+          preview.textContent = wordCount > 6 ? `${names} ...等 ${wordCount} 字` : names;
+          card.appendChild(preview);
+        }
+
+        // 操作按鈕列：💾 存入目前單字 / ▶️ 載入練習 / ✏️ 改名 / 🔗 分享連結
+        const actionsRow = document.createElement('div');
+        actionsRow.className = 'flex flex-wrap items-center gap-1.5 pt-0.5';
+
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className =
+          'px-2.5 py-1 rounded-xl text-xs font-black transition-all ' +
+          (isPendingOverwrite
+            ? 'bg-rose-500 hover:bg-rose-600 text-white shadow-sm animate-pulse'
+            : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800');
+        saveBtn.textContent = isPendingOverwrite ? '⚠️ 確定覆蓋' : '💾 存入目前單字';
+        saveBtn.addEventListener('click', () => saveCurrentWordsToFavoriteSlot(slot.id));
+        actionsRow.appendChild(saveBtn);
+
+        const loadBtn = document.createElement('button');
+        loadBtn.type = 'button';
+        loadBtn.disabled = isEmpty;
+        loadBtn.className =
+          'px-2.5 py-1 rounded-xl text-xs font-black transition-all ' +
+          (isEmpty
+            ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+            : 'bg-indigo-500 hover:bg-indigo-600 text-white shadow-sm');
+        loadBtn.textContent = '▶️ 載入練習';
+        loadBtn.addEventListener('click', () => loadFavoriteListById(slot.id, true));
+        actionsRow.appendChild(loadBtn);
+
+        const renameBtn = document.createElement('button');
+        renameBtn.type = 'button';
+        renameBtn.className = 'px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-800 transition-all';
+        renameBtn.textContent = '✏️ 改名';
+        renameBtn.addEventListener('click', () => {
+          state.favoriteOverwritePendingId = null;
+          state.favoriteEditingId = isEditing ? null : slot.id;
+          renderFavoriteListsPanel();
+        });
+        actionsRow.appendChild(renameBtn);
+
+        const shareBtn = document.createElement('button');
+        shareBtn.type = 'button';
+        shareBtn.disabled = isEmpty;
+        shareBtn.className =
+          'px-2.5 py-1 rounded-xl text-xs font-bold transition-all ' +
+          (isEmpty
+            ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+            : 'bg-purple-100 hover:bg-purple-200 text-purple-800');
+        shareBtn.textContent = '🔗 分享連結';
+        shareBtn.addEventListener('click', () => {
+          if (isEmpty) return;
+          const url = buildWordsShareUrl(slot.words, slot.name);
+          copyTextFallback(
+            url,
+            `🔗 已複製《${slot.name}》（${wordCount} 字）的專屬學習連結！可直接貼給 LINE`
+          );
+        });
+        actionsRow.appendChild(shareBtn);
+
+        card.appendChild(actionsRow);
+        container.appendChild(card);
+      });
     }
 
     async function loadBuiltInWordDB() {
@@ -2093,6 +2560,7 @@
       audioStartFallbackTimer: null,
       gotFinalResult: false,
       lastInterim: '',
+      lastInterimAlternatives: [],
       isPointerHolding: false,
       releaseTimer: null,
       targetText: '',
@@ -2232,48 +2700,196 @@
       return false;
     }
 
-    function evaluateSpokenWord(alternatives, targetWord) {
-      const target = normalizeEnglishText(targetWord);
-      if (!target) return { passed: false, heard: '' };
-      const targetNoSpace = target.replace(/\s+/g, '');
-      const isMultiWord = target.includes(' ');
+    function normalizeSpeechAlternatives(alternatives) {
+      if (!Array.isArray(alternatives)) return [];
+      return alternatives
+        .map(item => {
+          if (typeof item === 'string') {
+            return { transcript: item, confidence: 0 };
+          }
+          if (item && typeof item === 'object' && item.transcript) {
+            return {
+              transcript: String(item.transcript),
+              confidence: typeof item.confidence === 'number' ? item.confidence : 0
+            };
+          }
+          return null;
+        })
+        .filter(Boolean);
+    }
 
-      for (const rawAlt of alternatives) {
-        const cleaned = normalizeEnglishText(rawAlt);
-        if (!cleaned) continue;
-        if (cleaned === target || areHomophones(cleaned, target)) {
-          return { passed: true, heard: rawAlt.trim() };
-        }
-        // 複合片語包含比對（例如目標 "ice cream"，小孩唸 "an ice cream" 或 "ice creams"）
-        if (isMultiWord && (cleaned.includes(target) || cleaned.includes(target + 's'))) {
-          return { passed: true, heard: rawAlt.trim() };
-        }
-        // 去空格比對（處理 "watermelon" 被辨識成 "water melon"，或 "ice cream" 被合寫成 "icecream"）
-        const cleanedNoSpace = cleaned.replace(/\s+/g, '');
-        if (
-          singleTokenMatchesTarget(cleanedNoSpace, targetNoSpace) ||
-          (targetNoSpace.length >= 5 && cleanedNoSpace.includes(targetNoSpace))
-        ) {
-          return { passed: true, heard: rawAlt.trim() };
-        }
-        const tokens = cleaned.split(' ');
-        if (tokens.some(token => singleTokenMatchesTarget(token, target))) {
-          return { passed: true, heard: rawAlt.trim() };
+    function getSpeechTierInfo(stars) {
+      if (stars >= 5) {
+        return {
+          stars: 5,
+          title: '🏆 滿分 5 顆星！簡直像外國老師！',
+          boxCls: 'bg-gradient-to-b from-amber-50 to-emerald-50 border-2 border-emerald-400',
+          titleCls: 'text-emerald-600',
+          scoreCls: 'bg-emerald-500 text-white'
+        };
+      }
+      if (stars === 4) {
+        return {
+          stars: 4,
+          title: '🌟 超級棒！再一點點就滿 5 顆星囉！',
+          boxCls: 'bg-emerald-50 border-2 border-emerald-300',
+          titleCls: 'text-emerald-600',
+          scoreCls: 'bg-emerald-500 text-white'
+        };
+      }
+      if (stars === 3) {
+        return {
+          stars: 3,
+          title: '👍 很不錯喔！再大聲一點更棒！',
+          boxCls: 'bg-sky-50 border-2 border-sky-300',
+          titleCls: 'text-sky-700',
+          scoreCls: 'bg-sky-500 text-white'
+        };
+      }
+      if (stars === 2) {
+        return {
+          stars: 2,
+          title: '👏 有唸對囉！挑戰 3 顆星以上就能過關！',
+          boxCls: 'bg-amber-50 border-2 border-amber-300',
+          titleCls: 'text-amber-700',
+          scoreCls: 'bg-amber-500 text-white'
+        };
+      }
+      if (stars === 1) {
+        return {
+          stars: 1,
+          title: '💪 拿到 1 顆鼓勵星！聽一次喇叭再挑戰！',
+          boxCls: 'bg-orange-50 border-2 border-orange-300',
+          titleCls: 'text-orange-700',
+          scoreCls: 'bg-orange-500 text-white'
+        };
+      }
+      return {
+        stars: 0,
+        title: '🤗 差一點點，先聽一次喇叭再跟著唸！',
+        boxCls: 'bg-amber-50 border-2 border-amber-300',
+        titleCls: 'text-amber-700',
+        scoreCls: ''
+      };
+    }
+
+    function renderStarsRowHtml(stars, sizeClass = 'text-2xl sm:text-3xl') {
+      const filled = Math.max(0, Math.min(5, Math.round(stars || 0)));
+      let html = '';
+      for (let i = 1; i <= 5; i++) {
+        if (i <= filled) {
+          html += `<span class="${sizeClass} leading-none drop-shadow-sm">⭐</span>`;
+        } else {
+          html += `<span class="${sizeClass} leading-none opacity-25 grayscale">⭐</span>`;
         }
       }
+      return html;
+    }
 
-      return { passed: false, heard: (alternatives[0] || '').trim() };
+    function evaluateSpokenWord(alternatives, targetWord) {
+      const target = normalizeEnglishText(targetWord);
+      const normAlts = normalizeSpeechAlternatives(alternatives);
+      const firstHeard = normAlts[0] ? normAlts[0].transcript.trim() : '';
+      if (!target) return { passed: false, matched: false, stars: 0, score: 0, heard: firstHeard };
+
+      const targetNoSpace = target.replace(/\s+/g, '');
+      const isMultiWord = target.includes(' ');
+      let bestMatch = null;
+
+      normAlts.forEach((alt, idx) => {
+        const rawAlt = alt.transcript;
+        const cleaned = normalizeEnglishText(rawAlt);
+        if (!cleaned) return;
+
+        let matchKind = null;
+        if (cleaned === target) {
+          matchKind = 'exact';
+        } else if (areHomophones(cleaned, target)) {
+          matchKind = 'tolerant';
+        } else if (isMultiWord && (cleaned.includes(target) || cleaned.includes(target + 's'))) {
+          matchKind = 'tolerant';
+        } else {
+          const cleanedNoSpace = cleaned.replace(/\s+/g, '');
+          if (
+            singleTokenMatchesTarget(cleanedNoSpace, targetNoSpace) ||
+            (targetNoSpace.length >= 5 && cleanedNoSpace.includes(targetNoSpace))
+          ) {
+            matchKind = 'tolerant';
+          } else {
+            const tokens = cleaned.split(' ');
+            if (tokens.some(token => singleTokenMatchesTarget(token, target))) {
+              matchKind = 'tolerant';
+            }
+          }
+        }
+
+        if (!matchKind) return;
+
+        const hasValidConf = typeof alt.confidence === 'number' && Number.isFinite(alt.confidence) && alt.confidence > 0;
+        const conf = hasValidConf ? Math.max(0, Math.min(1, alt.confidence)) : 0;
+
+        let stars = 1;
+        let score = 62;
+
+        if (matchKind === 'tolerant' && ((hasValidConf && conf < 0.75) || idx >= 3)) {
+          // 同音字／複合詞／模糊容錯且低信心度或第 4 順位之後命中：1 顆鼓勵星（60～64 分）
+          stars = 1;
+          score = hasValidConf ? Math.max(60, Math.min(64, Math.round(60 + (conf / 0.75) * 4))) : 62;
+        } else if (idx === 0) {
+          if (!hasValidConf) {
+            // iOS Safari 等瀏覽器回傳 confidence <= 0 或未定義時，預設給予 96 分 5 顆星
+            stars = 5;
+            score = 96;
+          } else if (conf >= 0.90) {
+            stars = 5;
+            score = Math.max(95, Math.min(100, Math.round(95 + ((conf - 0.90) / 0.10) * 5)));
+          } else if (conf >= 0.75) {
+            stars = 4;
+            score = Math.max(85, Math.min(94, Math.round(85 + ((conf - 0.75) / 0.14) * 9)));
+          } else {
+            stars = 3;
+            score = Math.max(75, Math.min(84, Math.round(75 + (conf / 0.75) * 9)));
+          }
+        } else if (idx === 1) {
+          stars = 3;
+          score = hasValidConf ? Math.max(75, Math.min(84, Math.round(75 + conf * 9))) : 80;
+        } else if (idx === 2) {
+          stars = 2;
+          score = hasValidConf ? Math.max(65, Math.min(74, Math.round(65 + conf * 9))) : 70;
+        } else {
+          stars = 1;
+          score = hasValidConf ? Math.max(60, Math.min(64, Math.round(60 + conf * 4))) : 62;
+        }
+
+        if (!bestMatch || score > bestMatch.score || (score === bestMatch.score && stars > bestMatch.stars)) {
+          bestMatch = {
+            passed: stars >= 3,
+            matched: true,
+            stars,
+            score,
+            heard: rawAlt.trim(),
+            matchKind,
+            rank: idx + 1
+          };
+        }
+      });
+
+      if (bestMatch) return bestMatch;
+      return { passed: false, matched: false, stars: 0, score: 0, heard: firstHeard };
     }
 
     function evaluateSpokenSentence(alternatives, targetSentence, targetWord) {
       const targetTokens = normalizeEnglishText(targetSentence).split(' ').filter(Boolean);
       const targetWordNorm = normalizeEnglishText(targetWord);
-      if (targetTokens.length === 0) return { passed: false, heard: '' };
+      const normAlts = normalizeSpeechAlternatives(alternatives);
+      const firstHeard = normAlts[0] ? normAlts[0].transcript.trim() : '';
+      if (targetTokens.length === 0) return { passed: false, matched: false, stars: 0, score: 0, heard: firstHeard };
 
-      let bestHeard = (alternatives[0] || '').trim();
-      for (const rawAlt of alternatives) {
+      let bestMatch = null;
+      normAlts.forEach((alt, idx) => {
+        const rawAlt = alt.transcript;
         const spokenTokens = normalizeEnglishText(rawAlt).split(' ').filter(Boolean);
-        if (spokenTokens.length === 0) continue;
+        if (spokenTokens.length === 0) return;
 
         let matchedCount = 0;
         targetTokens.forEach(tt => {
@@ -2286,13 +2902,72 @@
           ? spokenTokens.some(st => singleTokenMatchesTarget(st, targetWordNorm))
           : true;
 
-        // 唸出目標單字且命中 55% 以上關鍵字，或整體命中 70% 以上即算過關
-        if ((hitTargetWord && ratio >= 0.55) || ratio >= 0.7) {
-          return { passed: true, heard: rawAlt.trim() };
-        }
-      }
+        const isMainMatch = (hitTargetWord && ratio >= 0.55) || ratio >= 0.70;
+        const isEncourageMatch = !isMainMatch && hitTargetWord && ratio >= 0.35;
+        if (!isMainMatch && !isEncourageMatch) return;
 
-      return { passed: false, heard: bestHeard };
+        const hasValidConf = typeof alt.confidence === 'number' && Number.isFinite(alt.confidence) && alt.confidence > 0;
+        const conf = hasValidConf ? Math.max(0, Math.min(1, alt.confidence)) : 0;
+
+        let stars = 1;
+        let score = 62;
+
+        if (isEncourageMatch) {
+          stars = 1;
+          score = Math.max(60, Math.min(64, Math.round(60 + ratio * 4)));
+        } else if (idx === 0) {
+          if (ratio >= 0.85) {
+            if (!hasValidConf) {
+              stars = 5;
+              score = 96;
+            } else if (conf >= 0.90) {
+              stars = 5;
+              score = Math.max(95, Math.min(100, Math.round(95 + ((conf - 0.90) / 0.10) * 5)));
+            } else if (conf >= 0.75) {
+              stars = 4;
+              score = Math.max(85, Math.min(94, Math.round(85 + ((conf - 0.75) / 0.14) * 9)));
+            } else {
+              stars = 3;
+              score = Math.max(75, Math.min(84, Math.round(75 + (conf / 0.75) * 9)));
+            }
+          } else if (ratio >= 0.70) {
+            if (!hasValidConf || conf >= 0.75) {
+              stars = 4;
+              score = hasValidConf ? Math.max(85, Math.min(92, Math.round(85 + ((conf - 0.75) / 0.25) * 7))) : 88;
+            } else {
+              stars = 3;
+              score = Math.max(75, Math.min(84, Math.round(75 + (conf / 0.75) * 9)));
+            }
+          } else {
+            stars = 3;
+            score = hasValidConf ? Math.max(75, Math.min(83, Math.round(75 + conf * 8))) : 79;
+          }
+        } else if (idx === 1) {
+          stars = 3;
+          score = hasValidConf ? Math.max(75, Math.min(84, Math.round(75 + conf * 9))) : 80;
+        } else if (idx === 2) {
+          stars = 2;
+          score = hasValidConf ? Math.max(65, Math.min(74, Math.round(65 + conf * 9))) : 70;
+        } else {
+          stars = 1;
+          score = hasValidConf ? Math.max(60, Math.min(64, Math.round(60 + conf * 4))) : 62;
+        }
+
+        if (!bestMatch || score > bestMatch.score || (score === bestMatch.score && stars > bestMatch.stars)) {
+          bestMatch = {
+            passed: stars >= 3,
+            matched: true,
+            stars,
+            score,
+            heard: rawAlt.trim(),
+            ratio,
+            rank: idx + 1
+          };
+        }
+      });
+
+      if (bestMatch) return bestMatch;
+      return { passed: false, matched: false, stars: 0, score: 0, heard: firstHeard };
     }
 
     function setMicButtonUI(mode, phase) {
@@ -2377,24 +3052,61 @@
           <p class="mt-1 text-xs sm:text-sm font-bold text-rose-500">${subHint}</p>
           ${interimHtml}
         `;
-      } else if (kind === 'success') {
-        const title = isSentence ? '🌟 例句唸得超棒！' : '🌟 發音超標準！';
-        const subtitle = isSentence
-          ? `太厲害了！你流利地唸出整句「<span class="text-emerald-700 font-black">${targetText}</span>」囉！👏`
-          : `太棒了！系統聽懂你唸的「<span class="text-emerald-700 font-black">${targetText}</span>」囉！已點亮口說星星 ⭐`;
-        box.className = `${outerMargin} bg-emerald-50 border-2 border-emerald-300 text-center space-y-1.5 animate-celebrate`;
+      } else if (kind === 'scored') {
+        const stars = Math.max(1, Math.min(5, Number(options.stars) || 1));
+        const score = Math.max(60, Math.min(100, Number(options.score) || 60));
+        const tier = getSpeechTierInfo(stars);
+        const replayId = isSentence ? 'sentenceReplayStandardBtn' : 'speechReplayStandardBtn';
+        const newBestHtml = options.isNewBest && !isSentence
+          ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 font-black text-xs sm:text-sm shadow-sm">🎉 刷新最高紀錄！</span>'
+          : '';
+        const passNoteHtml = !isSentence && stars >= 3
+          ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 font-black text-xs sm:text-sm">✅ 口說已過關（滿 3 星）</span>`
+          : '';
+        const heardHtml = heard
+          ? `<p class="text-xs sm:text-base font-bold text-slate-600">系統聽到：「<span class="text-slate-800 font-black">${heard}</span>」${!isSentence ? `（目標：<span class="text-slate-800">${targetText}</span>）` : ''}</p>`
+          : '';
+        const replayBtnHtml = stars < 3
+          ? `<div class="pt-1">
+              <button id="${replayId}" type="button" class="btn-3d px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-sm sm:text-base border-b-4 border-amber-600 inline-flex items-center gap-1.5">
+                <span>🔊</span>
+                <span>先聽一次標準音</span>
+              </button>
+            </div>`
+          : '';
+
+        box.className = `${outerMargin} ${tier.boxCls} text-center space-y-2 ${stars >= 3 ? 'animate-celebrate' : ''}`;
         box.innerHTML = `
-          <div class="text-xl sm:text-3xl font-black text-emerald-600">${title}</div>
-          <p class="text-sm sm:text-lg font-bold text-slate-700">${subtitle}</p>
+          <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+            <div class="inline-flex items-center gap-0.5" aria-label="${stars} 顆星">
+              ${renderStarsRowHtml(stars, isSentence ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl')}
+            </div>
+            <span class="inline-flex items-center px-3.5 py-1 rounded-full font-black text-lg sm:text-2xl shadow-sm ${tier.scoreCls}">
+              ${score} 分
+            </span>
+          </div>
+          <div class="text-lg sm:text-2xl font-black ${tier.titleCls}">${tier.title}</div>
+          ${(newBestHtml || passNoteHtml) ? `<div class="flex flex-wrap items-center justify-center gap-1.5">${newBestHtml}${passNoteHtml}</div>` : ''}
+          ${heardHtml}
+          ${replayBtnHtml}
         `;
+        if (stars < 3) {
+          const replayBtn = document.getElementById(replayId);
+          if (replayBtn) {
+            replayBtn.addEventListener('click', function () {
+              speakEnglish(options.targetText || options.targetWord || '', this);
+            });
+          }
+        }
       } else if (kind === 'retry') {
+        const tier = getSpeechTierInfo(0);
         const heardLine = heard
           ? `<p class="text-xs sm:text-base font-bold text-slate-600">系統剛剛聽到：「<span class="text-amber-700">${heard}</span>」（目標：<span class="text-slate-800">${targetText}</span>）</p>`
           : `<p class="text-xs sm:text-base font-bold text-slate-600">再靠近麥克風、慢一點清楚唸出「<span class="text-slate-800">${targetText}</span>」喔！</p>`;
         const replayId = isSentence ? 'sentenceReplayStandardBtn' : 'speechReplayStandardBtn';
-        box.className = `${outerMargin} bg-amber-50 border-2 border-amber-300 text-center space-y-2.5`;
+        box.className = `${outerMargin} ${tier.boxCls} text-center space-y-2.5`;
         box.innerHTML = `
-          <div class="text-lg sm:text-2xl font-black text-amber-700">💪 很棒有開口唸！我們再試一次！</div>
+          <div class="text-lg sm:text-2xl font-black ${tier.titleCls}">${tier.title}</div>
           ${heardLine}
           <div>
             <button id="${replayId}" type="button" class="btn-3d px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-sm sm:text-base border-b-4 border-amber-600 inline-flex items-center gap-1.5">
@@ -2459,33 +3171,44 @@
         ? evaluateSpokenSentence(alternatives, targetText, targetWord)
         : evaluateSpokenWord(alternatives, targetWord);
 
-      if (result.passed) {
-        playSfx('correct');
-        launchConfetti();
-        const learnCard = document.getElementById('learnCard');
-        if (learnCard) {
-          learnCard.classList.remove('animate-celebrate');
-          void learnCard.offsetWidth;
-          learnCard.classList.add('animate-celebrate');
-          setTimeout(() => learnCard.classList.remove('animate-celebrate'), 520);
+      if (result.stars >= 1) {
+        if (result.stars >= 3) {
+          playSfx('correct');
+          launchConfetti();
+          const learnCard = document.getElementById('learnCard');
+          if (learnCard) {
+            learnCard.classList.remove('animate-celebrate');
+            void learnCard.offsetWidth;
+            learnCard.classList.add('animate-celebrate');
+            setTimeout(() => learnCard.classList.remove('animate-celebrate'), 520);
+          }
+        } else {
+          playSfx('pop');
         }
 
-        // 單字跟讀過關時點亮口說星星並存入本機
+        // 單字跟讀取得 1～5 顆星時保存最高分與最高星星數（>= 3 顆星滿足「已精通」口說條件）
+        let isNewBest = false;
         if (mode === 'word' && targetWord) {
-          const key = targetWord.toLowerCase();
-          const isNewStar = !state.spokenMastered.has(key);
-          state.spokenMastered.add(key);
-          saveSpokenStarsToStorage();
+          const updateInfo = updateWordSpokenRecord(targetWord, result.stars, result.score);
+          isNewBest = updateInfo.isNewBest;
           renderLearnMode();
-          if (isNewStar) {
+          if (updateInfo.isNewlyPassed) {
             const totalStarred = state.words.filter(w => state.spokenMastered.has(w.word.toLowerCase())).length;
             if (totalStarred === state.words.length) {
-              showToast('🏆 太厲害了！全部單字口說集星達成！⭐', 'success');
+              showToast('🏆 太厲害了！全部單字口說過關（3 顆星以上）達成！⭐', 'success');
             }
           }
         }
 
-        renderSpeechFeedback('success', { mode, targetText, targetWord, heard: result.heard });
+        renderSpeechFeedback('scored', {
+          mode,
+          targetText,
+          targetWord,
+          heard: result.heard,
+          stars: result.stars,
+          score: result.score,
+          isNewBest
+        });
       } else {
         playSfx('pop');
         renderSpeechFeedback('retry', { mode, targetText, targetWord, heard: result.heard });
@@ -2533,6 +3256,7 @@
       speechRecState.isPointerHolding = isHolding;
       speechRecState.gotFinalResult = false;
       speechRecState.lastInterim = '';
+      speechRecState.lastInterimAlternatives = [];
       speechRecState.targetText = targetText;
       speechRecState.targetWord = targetWord;
 
@@ -2573,7 +3297,10 @@
         const alternatives = [];
         for (let i = 0; i < resultList.length; i++) {
           if (resultList[i] && resultList[i].transcript) {
-            alternatives.push(resultList[i].transcript);
+            alternatives.push({
+              transcript: resultList[i].transcript,
+              confidence: typeof resultList[i].confidence === 'number' ? resultList[i].confidence : 0
+            });
           }
         }
 
@@ -2581,7 +3308,8 @@
           speechRecState.gotFinalResult = true;
           handleSpeechEvaluation(alternatives, mode, targetText, targetWord);
         } else {
-          speechRecState.lastInterim = alternatives[0] || '';
+          speechRecState.lastInterim = alternatives[0] ? alternatives[0].transcript : '';
+          speechRecState.lastInterimAlternatives = alternatives;
           renderSpeechFeedback('listening', {
             mode,
             targetText,
@@ -2629,6 +3357,7 @@
         if (speechRecState.recognition !== rec) return;
         const hadFinal = speechRecState.gotFinalResult;
         const interimFallback = speechRecState.lastInterim;
+        const interimAlts = speechRecState.lastInterimAlternatives;
         clearTimeout(speechRecState.releaseTimer);
         clearTimeout(speechRecState.audioStartFallbackTimer);
         speechRecState.recognition = null;
@@ -2641,8 +3370,10 @@
 
         // 若放開按鈕時只拿到暫時辨識文字，也直接進行比對判定
         if (!hadFinal) {
-          if (interimFallback) {
-            handleSpeechEvaluation([interimFallback], mode, targetText, targetWord);
+          if (interimAlts && interimAlts.length > 0) {
+            handleSpeechEvaluation(interimAlts, mode, targetText, targetWord);
+          } else if (interimFallback) {
+            handleSpeechEvaluation([{ transcript: interimFallback, confidence: 0 }], mode, targetText, targetWord);
           } else {
             renderSpeechFeedback('error', {
               mode,
@@ -2794,11 +3525,13 @@
       const masteredCount = state.words.filter(w => isWordMastered(w.word)).length;
       const starsEl = document.getElementById('spokenStarsText');
       if (starsEl) {
-        starsEl.textContent = `口說集星 ${spokenCount} / ${state.words.length} ⭐`;
+        starsEl.textContent = `口說過關 ${spokenCount} / ${state.words.length} ⭐`;
+        starsEl.title = '口說獲得 3 顆星（75 分）以上即過關';
       }
       const masteredEl = document.getElementById('masteredCountText');
       if (masteredEl) {
         masteredEl.textContent = `已精通 ${masteredCount} / ${state.words.length} 🏆`;
+        masteredEl.title = '口說達 3 顆星以上且拼字測驗答對即精通';
       }
       const gradBtn = document.getElementById('graduateMasteredBtn');
       if (gradBtn) {
@@ -2806,14 +3539,17 @@
         gradBtn.textContent = `🎓 讓 ${masteredCount} 個已精通畢業`;
       }
 
-      // 渲染上方單字選擇膠囊列（已精通顯示 👑、口說過關顯示 ⭐、測驗答對顯示 ✅）
+      // 渲染上方單字選擇膠囊列（已精通顯示 👑＋⭐×N、口說有紀錄顯示 ⭐×N、測驗答對顯示 ✅）
       const selectorBar = document.getElementById('wordSelectorBar');
       selectorBar.innerHTML = '';
       state.words.forEach((w, idx) => {
         const active = idx === state.learnIndex;
         const lw = w.word.toLowerCase();
+        const spokenRec = getWordSpokenRecord(w.word);
+        const bestStars = spokenRec ? spokenRec.stars : 0;
+        const bestScore = spokenRec ? spokenRec.score : 0;
         const mastered = isWordMastered(w.word);
-        const isStarred = state.spokenMastered.has(lw);
+        const isStarPassed = bestStars >= 3 || state.spokenMastered.has(lw);
         const isQuizPassed = state.quizMastered.has(lw);
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -2823,16 +3559,30 @@
             ? 'bg-amber-400 text-slate-900 border-amber-500 shadow-sm scale-[1.02]'
             : mastered
               ? 'bg-purple-50 text-purple-800 border-purple-300 hover:bg-purple-100'
-              : isStarred
+              : isStarPassed
                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                : 'bg-amber-50/70 text-slate-600 border-transparent hover:bg-amber-100');
-        const statusBadge = mastered
-          ? '<span title="口說＋拼字皆過關（已精通）">👑</span>'
-          : isStarred
-            ? '<span title="已完成口說跟讀">⭐</span>'
-            : isQuizPassed
-              ? '<span title="已答對拼字測驗">✅</span>'
-              : '';
+                : bestStars >= 1
+                  ? 'bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100'
+                  : 'bg-amber-50/70 text-slate-600 border-transparent hover:bg-amber-100');
+
+        let statusBadge = '';
+        if (mastered) {
+          const starPill = bestStars >= 1
+            ? `<span class="text-xs font-black px-1.5 py-0.5 rounded-full bg-white/80 text-purple-700 border border-purple-200">⭐×${bestStars}</span>`
+            : '';
+          statusBadge = `<span title="已精通（口說 ${bestStars} 顆星 ${bestScore} 分＋拼字過關）">👑</span>${starPill}`;
+        } else {
+          if (bestStars >= 1) {
+            const pillCls = isStarPassed
+              ? 'bg-amber-100 text-amber-800 border border-amber-300'
+              : 'bg-white/90 text-orange-600 border border-orange-200';
+            statusBadge += `<span class="text-xs font-black px-1.5 py-0.5 rounded-full ${pillCls}" title="口說最高 ${bestStars} 顆星（${bestScore} 分${isStarPassed ? '，已過關' : '，滿 3 顆星過關'}）">⭐×${bestStars}</span>`;
+          }
+          if (isQuizPassed) {
+            statusBadge += '<span title="已答對拼字測驗">✅</span>';
+          }
+        }
+
         btn.innerHTML = `<span>${escapeHtml(sanitizeEmoji(w.emoji))}</span><span>${escapeHtml(w.word)}</span>${statusBadge}`;
         btn.addEventListener('click', () => {
           playSfx('pop');
@@ -2845,11 +3595,36 @@
         selectorBar.appendChild(btn);
       });
 
-      // 更新卡片基本資訊
+      // 更新卡片基本資訊與口說最高星等徽章
       document.getElementById('learnEmoji').textContent = sanitizeEmoji(item.emoji);
       document.getElementById('learnChinese').textContent = item.chinese;
       document.getElementById('learnKK').textContent = item.kk;
       document.getElementById('learnSyllables').textContent = `音節：${item.syllables || item.word}`;
+      const bestBadgeEl = document.getElementById('learnSpokenBestBadge');
+      if (bestBadgeEl) {
+        const curRec = getWordSpokenRecord(item.word);
+        const curMastered = isWordMastered(item.word);
+        if (curRec && curRec.stars >= 1) {
+          const starsVisual = '⭐'.repeat(curRec.stars);
+          if (curMastered) {
+            bestBadgeEl.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-purple-100 text-purple-800 border border-purple-300 font-black text-sm sm:text-base';
+            bestBadgeEl.innerHTML = `<span>👑</span><span>${starsVisual}</span><span>${curRec.score} 分</span>`;
+          } else if (curRec.stars >= 3) {
+            bestBadgeEl.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300 font-black text-sm sm:text-base';
+            bestBadgeEl.innerHTML = `<span>${starsVisual}</span><span>最高 ${curRec.score} 分</span>`;
+          } else {
+            bestBadgeEl.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-100 text-amber-800 border border-amber-300 font-bold text-sm sm:text-base';
+            bestBadgeEl.innerHTML = `<span>${starsVisual}</span><span>最高 ${curRec.score} 分</span>`;
+          }
+          bestBadgeEl.title = curRec.stars >= 3
+            ? `口說已過關！最高 ${curRec.stars} 顆星（${curRec.score} 分）`
+            : `目前最高 ${curRec.stars} 顆星（${curRec.score} 分），滿 3 顆星即過關`;
+        } else {
+          bestBadgeEl.className = 'inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-slate-100 text-slate-500 border border-slate-200 font-bold text-xs sm:text-sm';
+          bestBadgeEl.textContent = '🎙️ 尚未口說評分（滿 3 ⭐ 過關）';
+          bestBadgeEl.title = '按下右側麥克風唸出單字，滿 3 顆星（75 分）即過關';
+        }
+      }
       document.getElementById('learnSentenceEn').textContent = item.sentence || '';
       document.getElementById('learnSentenceZh').textContent = item.sentenceZh || '';
 
@@ -3729,10 +4504,31 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
       loadWordsFromStorage();
       loadSpokenStarsFromStorage();
       loadQuizMasteredFromStorage();
+      loadFavoriteListsFromStorage();
       updateApiKeyStatusUI();
+      renderFavoriteQuickSelect();
+      renderFavoriteListsPanel();
       renderLearnMode();
       initQuizSession();
       loadBuiltInWordDB();
+
+      const favoriteQuickSelect = document.getElementById('favoriteListQuickSelect');
+      if (favoriteQuickSelect) {
+        favoriteQuickSelect.addEventListener('change', function () {
+          const val = this.value;
+          if (!val) return;
+          if (val === '__open_manager__') {
+            this.value = '';
+            document.getElementById('openImportBtn').click();
+            setTimeout(() => {
+              const panel = document.getElementById('favoriteListsPanel');
+              if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 120);
+            return;
+          }
+          loadFavoriteListById(Number(val), false);
+        });
+      }
 
       const graduateBtn = document.getElementById('graduateMasteredBtn');
       if (graduateBtn) {
@@ -3855,11 +4651,14 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
       document.getElementById('openImportBtn').addEventListener('click', () => {
         resetSpeechFeedback();
         state.resetConfirmPending = false;
+        state.favoriteOverwritePendingId = null;
+        state.favoriteEditingId = null;
         document.getElementById('resetDefaultBtn').textContent = '♻️ 還原預設 5 個單字';
         document.getElementById('importErrorMsg').classList.add('hidden');
         document.getElementById('aiStatusMsg').className = 'hidden';
         updateApiKeyStatusUI();
         updateBuiltInDbUI();
+        renderFavoriteListsPanel();
         renderModalWordList();
         modal.classList.remove('hidden');
         setTimeout(() => document.getElementById('quickWordInput').focus(), 80);
@@ -3940,9 +4739,12 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
         state.resetConfirmPending = false;
         this.textContent = '♻️ 還原預設 5 個單字';
         state.words = JSON.parse(JSON.stringify(DEFAULT_WORDS));
+        state.activeFavoriteListId = null;
         saveWordsToStorage();
         state.learnIndex = 0;
         state.selectedChunkIndex = 0;
+        renderFavoriteQuickSelect();
+        renderFavoriteListsPanel();
         renderModalWordList();
         renderDbSearchResults();
         renderLearnMode();
