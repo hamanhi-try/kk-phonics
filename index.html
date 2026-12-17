@@ -690,7 +690,8 @@
                       id="geminiSpeechModelSelect"
                       class="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white font-mono text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
                     >
-                      <option value="gemini-3.8-flash">gemini-3.8-flash（預設推薦：最會抓輕重音與語調）</option>
+                      <option value="gemini-4-hydrogen">gemini-4-hydrogen（最新旗艦：抗幻覺最強、最會抓輕重音）</option>
+                      <option value="gemini-3.8-flash">gemini-3.8-flash（旗艦聽覺推理）</option>
                       <option value="gemini-3.6-flash">gemini-3.6-flash（標準模型）</option>
                       <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（輕量省額度）</option>
                       <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite（極致省額度）</option>
@@ -912,8 +913,10 @@
     const GEMINI_SPEECH_SETTINGS_KEY = 'tw_kk_gemini_speech_settings_v1';
     const GEMINI_SPEECH_QUOTA_KEY = 'tw_kk_gemini_speech_quota_v1';
     const AI_SPEECH_DEFAULT_DAILY_LIMIT = 300;
-    const AI_SPEECH_DEFAULT_MODEL = 'gemini-3.8-flash';
+    const AI_SPEECH_DEFAULT_MODEL = 'gemini-4-hydrogen';
+    const AI_SPEECH_BLIND_GATE_MODEL = 'gemini-3.5-flash-lite';
     const AI_SPEECH_ALLOWED_MODELS = [
+      'gemini-4-hydrogen',
       'gemini-3.8-flash',
       'gemini-3.6-flash',
       'gemini-3.5-flash-lite',
@@ -1077,7 +1080,8 @@
         autoScore: true,
         model: AI_SPEECH_DEFAULT_MODEL,
         dailyLimit: AI_SPEECH_DEFAULT_DAILY_LIMIT,
-        migratedTo38: true
+        migratedTo38: true,
+        migratedTo4Hydrogen: true
       },
       quizMastered: new Set(),
       favoriteLists: [], // 10 組固定插槽 { id: 1..10, name, words }
@@ -1216,8 +1220,8 @@
           if (parsed && typeof parsed === 'object') {
             let needsMigrationSave = false;
             let model = String(parsed.model || '').trim();
-            // 平滑遷移：舊版停用模型或舊版預設 gemini-3.1-flash-lite 自動升級為 gemini-3.8-flash
-            if (!AI_SPEECH_ALLOWED_MODELS.includes(model) || (!parsed.migratedTo38 && model === 'gemini-3.1-flash-lite')) {
+            // 平滑遷移：舊版停用模型或尚未升級至最新抗幻覺旗艦時，自動升級為 gemini-4-hydrogen（保留後續手動切換）
+            if (!AI_SPEECH_ALLOWED_MODELS.includes(model) || !parsed.migratedTo4Hydrogen) {
               model = AI_SPEECH_DEFAULT_MODEL;
               needsMigrationSave = true;
             }
@@ -1229,14 +1233,15 @@
             } else {
               dailyLimit = Math.round(dailyLimit);
             }
-            if (!parsed.migratedTo38) {
+            if (!parsed.migratedTo38 || !parsed.migratedTo4Hydrogen) {
               needsMigrationSave = true;
             }
             state.aiSpeechSettings = {
               autoScore: parsed.autoScore !== false,
               model,
               dailyLimit,
-              migratedTo38: true
+              migratedTo38: true,
+              migratedTo4Hydrogen: true
             };
             if (needsMigrationSave) {
               saveAiSpeechSettings();
@@ -1251,7 +1256,8 @@
         autoScore: true,
         model: AI_SPEECH_DEFAULT_MODEL,
         dailyLimit: AI_SPEECH_DEFAULT_DAILY_LIMIT,
-        migratedTo38: true
+        migratedTo38: true,
+        migratedTo4Hydrogen: true
       };
     }
 
@@ -3383,14 +3389,15 @@
       return mono;
     }
 
-    // 裁切頭尾靜音並計算有效人聲秒數（針對短單字 cat / dog / ear / red 優化門檻）
+    // 第一道防線：裁切頭尾靜音並計算動態底噪（20th percentile）、SNR 信噪比與有效窗格比例
     function analyzeAndTrimFloat32(samples, sampleRate) {
       const winSize = Math.max(160, Math.floor(sampleRate * 0.02)); // 20ms 窗格
-      const voiceThreshold = 0.013;
+      const voiceThreshold = 0.028;
       let firstVoiceIdx = -1;
       let lastVoiceIdx = -1;
       let activeWindows = 0;
       let peakRms = 0;
+      const windowRmsList = [];
 
       for (let i = 0; i < samples.length; i += winSize) {
         const end = Math.min(samples.length, i + winSize);
@@ -3399,6 +3406,7 @@
           sumSq += samples[j] * samples[j];
         }
         const rms = Math.sqrt(sumSq / Math.max(1, end - i));
+        windowRmsList.push(rms);
         if (rms > peakRms) peakRms = rms;
         if (rms >= voiceThreshold) {
           activeWindows += 1;
@@ -3407,9 +3415,16 @@
         }
       }
 
+      const totalWindows = windowRmsList.length;
+      const sortedRms = windowRmsList.slice().sort((a, b) => a - b);
+      const p20Idx = totalWindows > 0 ? Math.min(totalWindows - 1, Math.floor(totalWindows * 0.2)) : 0;
+      const noiseFloor = totalWindows > 0 ? sortedRms[p20Idx] : 0;
+      const snrRatio = peakRms / Math.max(noiseFloor, 0.004);
+      const activeRatio = totalWindows > 0 ? activeWindows / totalWindows : 0;
       const activeSec = (activeWindows * winSize) / sampleRate;
+
       if (firstVoiceIdx === -1 || lastVoiceIdx <= firstVoiceIdx) {
-        return { trimmed: new Float32Array(0), activeSec: 0, peakRms };
+        return { trimmed: new Float32Array(0), activeSec: 0, peakRms, noiseFloor, snrRatio, activeRatio };
       }
 
       const padSamples = Math.floor(sampleRate * 0.14);
@@ -3418,7 +3433,10 @@
       return {
         trimmed: samples.slice(start, end),
         activeSec,
-        peakRms
+        peakRms,
+        noiseFloor,
+        snrRatio,
+        activeRatio
       };
     }
 
@@ -3555,17 +3573,27 @@
 
           const realSampleRate = audioBuffer.sampleRate || 48000;
           const monoSamples = mixAudioBufferToMono(audioBuffer);
-          const { trimmed, activeSec, peakRms } = analyzeAndTrimFloat32(monoSamples, realSampleRate);
-          const isValidVoice = trimmed.length > 0 && (activeSec >= 0.16 || (peakRms >= 0.022 && activeSec >= 0.12));
+          const { trimmed, activeSec, peakRms, noiseFloor, snrRatio, activeRatio } = analyzeAndTrimFloat32(monoSamples, realSampleRate);
+
+          // 第一道防線：防環境底噪聲學閘門（同時檢核峰值音量、有效長度、SNR 動態對比度、持續平坦底噪）
+          const hasPeak = trimmed.length > 0 && peakRms >= 0.045;
+          const hasDuration = activeSec >= 0.16 || (peakRms >= 0.075 && activeSec >= 0.12);
+          const hasSnrContrast = peakRms >= 0.12 || snrRatio >= 2.5;
+          const isFlatContinuousNoise = activeRatio > 0.94 && peakRms < 0.09;
+          const isValidVoice = hasPeak && hasDuration && hasSnrContrast && !isFlatContinuousNoise;
 
           if (!isValidVoice) {
-            try { URL.revokeObjectURL(replayUrl); } catch (e) {}
+            // 保留 replayUrl 供使用者按「▶ 聽我剛才唸的」確認錄到的是環境音，但不產生 aiBase64
             return {
               valid: false,
+              reason: 'ambient_noise',
               activeSec,
               peakRms,
-              nativeBlob: null,
-              replayUrl: '',
+              noiseFloor,
+              snrRatio,
+              activeRatio,
+              nativeBlob,
+              replayUrl,
               wavBlob: null,
               aiBase64: '',
               aiMimeType: 'audio/wav',
@@ -3580,6 +3608,9 @@
             valid: true,
             activeSec,
             peakRms,
+            noiseFloor,
+            snrRatio,
+            activeRatio,
             nativeBlob,
             replayUrl,
             wavBlob,
@@ -3589,7 +3620,7 @@
           };
         } catch (decodeErr) {
           // 防呆備援：若極少數瀏覽器無法 decodeAudioData 且原始格式為 audio/webm，移除 ;codecs= 後綴直接送出純 audio/webm
-          if (baseMime === 'audio/webm' && nativeBlob.size > 1200 && fallbackVoiceMs >= 120) {
+          if (baseMime === 'audio/webm' && nativeBlob.size > 1200 && fallbackVoiceMs >= 130) {
             const aiBase64 = await blobToBase64(nativeBlob);
             return {
               valid: true,
@@ -3603,13 +3634,13 @@
               durationSec: Math.max(0.2, fallbackVoiceMs / 1000)
             };
           }
-          try { URL.revokeObjectURL(replayUrl); } catch (e) {}
           return {
             valid: false,
+            reason: 'ambient_noise',
             activeSec: 0,
             peakRms: 0,
-            nativeBlob: null,
-            replayUrl: '',
+            nativeBlob,
+            replayUrl,
             wavBlob: null,
             aiBase64: '',
             aiMimeType: 'audio/wav',
@@ -3622,7 +3653,7 @@
         }
       }
 
-      if (baseMime === 'audio/webm' && nativeBlob.size > 1200 && fallbackVoiceMs >= 120) {
+      if (baseMime === 'audio/webm' && nativeBlob.size > 1200 && fallbackVoiceMs >= 130) {
         const aiBase64 = await blobToBase64(nativeBlob);
         return {
           valid: true,
@@ -3636,8 +3667,7 @@
           durationSec: Math.max(0.2, fallbackVoiceMs / 1000)
         };
       }
-      try { URL.revokeObjectURL(replayUrl); } catch (e) {}
-      return { valid: false, activeSec: 0, peakRms: 0, nativeBlob: null, replayUrl: '', wavBlob: null, aiBase64: '', aiMimeType: 'audio/wav', durationSec: 0 };
+      return { valid: false, reason: 'ambient_noise', activeSec: 0, peakRms: 0, nativeBlob, replayUrl, wavBlob: null, aiBase64: '', aiMimeType: 'audio/wav', durationSec: 0 };
     }
 
     async function stopWavRecording(abort = false) {
@@ -3736,13 +3766,13 @@
         throw new Error('NO_MEDIA_RECORDER');
       }
 
-      // 關閉 echoCancellation：錄音前已靜音喇叭，關閉迴音消除可避免 Android 被強制切入低音質通話模式而變慢或失真
+      // 關閉 echoCancellation 與 autoGainControl：避免 Android 切通話模式，也避免沒講話時把冷氣／房間底噪自動放大
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: 1,
           echoCancellation: false,
           noiseSuppression: true,
-          autoGainControl: true
+          autoGainControl: false
         }
       });
 
@@ -3803,9 +3833,9 @@
         onReady();
       }
 
-      // 即時音量條 ＋ 簡易 VAD 靜音自動停（短單字門檻 130ms，唸完連續安靜 0.9 秒自動停止）
+      // 即時音量條 ＋ 簡易 VAD 靜音自動停（提高至 0.028 避免環境底噪誤觸發，短單字門檻 130ms，唸完連續安靜 0.9 秒自動停止）
       const maxDurationMs = mode === 'sentence' ? 12000 : 6000;
-      const vadThreshold = 0.016;
+      const vadThreshold = 0.028;
       const vadMinVoiceMs = 130;
       const vadSilenceStopMs = 900;
 
@@ -4132,8 +4162,81 @@
         : evaluateSpokenWord(alternatives, targetWord);
     }
 
-    // 抽象化評分介面 2：Gemini 16kHz WAV 真人耳 AI 老師評分（先聽覺審計抓輕重音 → 三分項嚴格鎖分）
-    async function evaluateWithGeminiAudio({ wavBase64, mimeType = 'audio/wav', mode, targetWord, targetText, kk = '', syllables = '', chunks = [] }) {
+    // 第二道防線 Step 1：純盲聽守門員（絕對不給目標單字、KK 或例句，徹底杜絕環境音幻覺腦補）
+    async function runBlindAudioGatekeeper({ wavBase64, cleanMime, apiKey }) {
+      const blindSystemPrompt =
+        '你是一個誠實的語音偵測器。請仔細聽這段音訊，絕對不要猜測或腦補不存在的聲音。如果裡面只有環境雜音、冷氣風扇聲、靜音、敲擊聲、呼吸聲或完全聽不出清楚的人類說話聲，請務必回傳 audioType: "ambient_noise_or_silence"、hasClearHumanVoice: false、blindTranscript: ""。';
+      const blindUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(AI_SPEECH_BLIND_GATE_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const blindPayload = {
+        contents: [
+          {
+            parts: [
+              { text: '請忠實檢查這段音訊：是否包含清楚的英文人聲？請勿猜測未說出的字詞，嚴格依 JSON Schema 回傳。' },
+              {
+                inlineData: {
+                  mimeType: cleanMime,
+                  data: wavBase64
+                }
+              }
+            ]
+          }
+        ],
+        systemInstruction: { parts: [{ text: blindSystemPrompt }] },
+        generationConfig: {
+          temperature: 0.0,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            propertyOrdering: [
+              'audioType',
+              'hasClearHumanVoice',
+              'blindTranscript',
+              'soundDescription'
+            ],
+            properties: {
+              audioType: {
+                type: 'STRING',
+                enum: ['clear_english_speech', 'non_english_speech', 'ambient_noise_or_silence', 'unclear_mumble']
+              },
+              hasClearHumanVoice: { type: 'BOOLEAN' },
+              blindTranscript: { type: 'STRING' },
+              soundDescription: { type: 'STRING' }
+            },
+            required: [
+              'audioType',
+              'hasClearHumanVoice',
+              'blindTranscript',
+              'soundDescription'
+            ]
+          }
+        }
+      };
+
+      const resp = await fetchWithBackoff(
+        blindUrl,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(blindPayload)
+        },
+        1
+      );
+      const body = await resp.json();
+      const rawText = body?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        throw new Error('盲聽守門員暫時沒有回應，請再試一次。');
+      }
+      const parsed = JSON.parse(extractJsonPayload(rawText));
+      return {
+        audioType: String(parsed.audioType || 'ambient_noise_or_silence').trim(),
+        hasClearHumanVoice: Boolean(parsed.hasClearHumanVoice),
+        blindTranscript: String(parsed.blindTranscript || '').trim(),
+        soundDescription: String(parsed.soundDescription || '').trim()
+      };
+    }
+
+    // 抽象化評分介面 2：Gemini 兩階段防幻覺評分（Step 1 純盲聽守門員 ➔ Step 2 AI 老師三分項嚴格精評）
+    async function evaluateWithGeminiAudio({ wavBase64, mimeType = 'audio/wav', mode, targetWord, targetText, kk = '', syllables = '', chunks = [], onStageChange = null }) {
       const apiKey = getSavedGeminiApiKey();
       if (!apiKey) {
         throw new Error('NO_API_KEY');
@@ -4153,31 +4256,77 @@
       const isMultiSyllable = !isSentence && String(syllables || '').includes('・');
       const cleanMime = String(mimeType || 'audio/wav').split(';')[0].trim().toLowerCase() || 'audio/wav';
 
+      // ---------- Step 1：純盲聽守門員（不洩漏目標單字） ----------
+      if (typeof onStageChange === 'function') onStageChange('blind_check');
+      const blindRes = await runBlindAudioGatekeeper({ wavBase64, cleanMime, apiKey });
+
+      const blockedByBlindGate =
+        !blindRes.hasClearHumanVoice ||
+        blindRes.audioType === 'ambient_noise_or_silence' ||
+        blindRes.audioType === 'non_english_speech' ||
+        !blindRes.blindTranscript;
+
+      if (blockedByBlindGate) {
+        // 只計 1 次額度，直接停止、絕不呼叫 Step 2，杜絕任何環境音／中文／雜音腦補高分
+        incrementAiSpeechDailyQuota();
+        updateSpeechEngineUI();
+        const desc = blindRes.soundDescription || (
+          blindRes.audioType === 'non_english_speech' ? '非英文說話聲' : '環境背景音或雜音'
+        );
+        return {
+          engine: 'gemini_audio',
+          model: AI_SPEECH_BLIND_GATE_MODEL,
+          isAmbientNoise: true,
+          audioType: blindRes.audioType,
+          soundDescription: desc,
+          blindTranscript: blindRes.blindTranscript,
+          rawHeard: desc,
+          heard: desc,
+          matched: false,
+          stressAndIntonationOk: false,
+          passed: false,
+          deductions: [],
+          phonemeScore: 0,
+          stressIntonationScore: 0,
+          endingClarityScore: 0,
+          score: 0,
+          stars: 0,
+          intonationNote: '',
+          coachTip: '',
+          weakChunks: []
+        };
+      }
+
+      // ---------- Step 2：通過盲聽驗證，呼叫主評分模型進行精評 ----------
+      if (typeof onStageChange === 'function') onStageChange('teacher_score');
+
       const systemInstruction = `你是極為專業、耳朵敏銳且誠實不放水的台灣國小美式英語語音教練，正在聆聽學童的真實錄音（${cleanMime}）。
-請嚴格遵守「先做聽覺審計（盲聽轉寫 ＋ 檢核輕重音與音高走向）→ 再依三項子分數扣分計算」：
+請嚴格遵守「先確認有清楚人聲 ＋ 聽覺審計（盲聽轉寫與輕重音音高走向）→ 再依三項子分數扣分計算」：
 
 【嚴格分數校準規則】
 - 96～100 分僅保留給極接近美式母語者的自然發音；普通自然正確給 85～94 分；只要輕重音錯位、平調像機器人、或刻意發奇怪誇張升降調，絕不可給高分，必須如實扣分！
-- 若只有雜音、空白、咳嗽或中文，matched 必為 false，三個子分數全部給 0 分。
+- 若實際聆聽發現只有雜音、空白、咳嗽或中文，hasClearSpeech 必為 false、matched 必為 false，三個子分數全部給 0 分。
 - 若多唸了目標以外的字（例如目標 cream 唸成 ice cream），matched 必為 false，總分絕不可超過 45 分。
 
 【欄位定義（務必依序填寫）】
-1. rawHeard：先忠實描述實際聽到的聲音與腔調（包含多字、漏音、雜音、中文、或台式加尾音如 cat-uh）。
-2. heardStressAndIntonation：強制具體描述你「實際聽到的」輕重音位置與音高走向（例如「第 1 音節唸最重變成 BA-na-na」、「三個音節全平沒高低」、「單音節刻意拉高怪異變調」、「重音自然落在第 2 音節並平順降調」）。
-3. expectedStressAndIntonation：依據 KK 音標 ˈ 寫出標準美式重音位置與自然語調應有的表現。
-4. matched：單字／句子本身是否唸對且無多字、無漏字、無唸錯字。
-5. stressAndIntonationOk：輕重音位置與語調是否自然正確。只要重音放錯音節、平調像機器人、或刻意發奇怪誇張升降調，必為 false！
-6. deductions：具體扣分項目清單（例如 ["重音放錯第 1 音節 (-22)", "尾音未閉嘴 (-8)"]；完全自然標準無缺點才回傳 []）。
-7. phonemeScore（0～40 整數）：母子音發音準確度。
-8. stressIntonationScore（0～35 整數）：輕重音與語調自然度。嚴格規定：只要 stressAndIntonationOk 為 false，此項嚴禁超過 15 分！
-9. endingClarityScore（0～25 整數）：字尾收音與整體清晰度。
-10. intonationNote：簡短繁體中文語調與重音評語。
-11. coachTip：台灣國小老師口吻的 1～2 句具體修正口訣（特別檢查台灣學生 5 大雷區：字尾亂加母音、吞尾音、多音節平調、長短母音不分、r/l/v/f/th 混音）。
-12. weakChunks：需要加強的字母積木清單，嚴格只從本次提供的 chunks.letters 挑選（例句題或無需加強回傳 []）。`;
+1. hasClearSpeech：音訊中是否真的有清楚的人類英文說話聲（雙重防呆：若實聽為純雜音／空白／中文必為 false）。
+2. rawHeard：先忠實描述實際聽到的聲音與腔調（包含多字、漏音、雜音、中文、或台式加尾音如 cat-uh）。
+3. heardStressAndIntonation：強制具體描述你「實際聽到的」輕重音位置與音高走向（例如「第 1 音節唸最重變成 BA-na-na」、「三個音節全平沒高低」、「單音節刻意拉高怪異變調」、「重音自然落在第 2 音節並平順降調」）。
+4. expectedStressAndIntonation：依據 KK 音標 ˈ 寫出標準美式重音位置與自然語調應有的表現。
+5. matched：單字／句子本身是否唸對且無多字、無漏字、無唸錯字。
+6. stressAndIntonationOk：輕重音位置與語調是否自然正確。只要重音放錯音節、平調像機器人、或刻意發奇怪誇張升降調，必為 false！
+7. deductions：具體扣分項目清單（例如 ["重音放錯第 1 音節 (-22)", "尾音未閉嘴 (-8)"]；完全自然標準無缺點才回傳 []）。
+8. phonemeScore（0～40 整數）：母子音發音準確度。
+9. stressIntonationScore（0～35 整數）：輕重音與語調自然度。嚴格規定：只要 stressAndIntonationOk 為 false，此項嚴禁超過 15 分！
+10. endingClarityScore（0～25 整數）：字尾收音與整體清晰度。
+11. intonationNote：簡短繁體中文語調與重音評語。
+12. coachTip：台灣國小老師口吻的 1～2 句具體修正口訣（特別檢查台灣學生 5 大雷區：字尾亂加母音、吞尾音、多音節平調、長短母音不分、r/l/v/f/th 混音）。
+13. weakChunks：需要加強的字母積木清單，嚴格只從本次提供的 chunks.letters 挑選（例句題或無需加強回傳 []）。`;
 
+      const blindClueLine = `盲聽引擎實際聽到的文字為：「${blindRes.blindTranscript}」（僅供防腦補參考，請仍以真實音訊嚴格評量音準、輕重音與尾音）。`;
       const userPrompt = isSentence
-        ? `評測題型：英文短例句跟讀\n目標句子：${targetText}\n關鍵單字：${targetWord}（KK：${kk || '無'}）\n可選 weakChunks：${JSON.stringify(chunkLettersList)}\n請仔細聆聽附檔音訊中的發音、重音與語調起伏，嚴格依欄位順序輸出 JSON。`
-        : `評測題型：${isMultiSyllable ? '多音節英文單字' : '單音節英文單字'}\n目標單字：${targetWord}\n標準 KK 音標：${kk || '無'}\n音節切分：${syllables || targetWord}\n可選 weakChunks（請嚴格只從這些字串挑選）：${JSON.stringify(chunkLettersList)}\n請特別仔細辨別「實際輕重音與音高是否怪異或放錯」，嚴格依欄位順序輸出 JSON。`;
+        ? `評測題型：英文短例句跟讀\n目標句子：${targetText}\n關鍵單字：${targetWord}（KK：${kk || '無'}）\n可選 weakChunks：${JSON.stringify(chunkLettersList)}\n${blindClueLine}\n請仔細聆聽附檔音訊中的發音、重音與語調起伏，嚴格依欄位順序輸出 JSON。`
+        : `評測題型：${isMultiSyllable ? '多音節英文單字' : '單音節英文單字'}\n目標單字：${targetWord}\n標準 KK 音標：${kk || '無'}\n音節切分：${syllables || targetWord}\n可選 weakChunks（請嚴格只從這些字串挑選）：${JSON.stringify(chunkLettersList)}\n${blindClueLine}\n請特別仔細辨別「實際輕重音與音高是否怪異或放錯」，嚴格依欄位順序輸出 JSON。`;
 
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const payload = {
@@ -4201,6 +4350,7 @@
           responseSchema: {
             type: 'OBJECT',
             propertyOrdering: [
+              'hasClearSpeech',
               'rawHeard',
               'heardStressAndIntonation',
               'expectedStressAndIntonation',
@@ -4215,6 +4365,7 @@
               'weakChunks'
             ],
             properties: {
+              hasClearSpeech: { type: 'BOOLEAN' },
               rawHeard: { type: 'STRING' },
               heardStressAndIntonation: { type: 'STRING' },
               expectedStressAndIntonation: { type: 'STRING' },
@@ -4229,6 +4380,7 @@
               weakChunks: { type: 'ARRAY', items: { type: 'STRING' } }
             },
             required: [
+              'hasClearSpeech',
               'rawHeard',
               'heardStressAndIntonation',
               'expectedStressAndIntonation',
@@ -4267,11 +4419,12 @@
       incrementAiSpeechDailyQuota();
       updateSpeechEngineUI();
 
+      const hasClearSpeech = parsed.hasClearSpeech !== false;
       const rawHeard = String(parsed.rawHeard || '').trim();
       const heardStressAndIntonation = String(parsed.heardStressAndIntonation || '').trim();
       const expectedStressAndIntonation = String(parsed.expectedStressAndIntonation || '').trim();
-      const matched = Boolean(parsed.matched);
-      const stressAndIntonationOk = Boolean(parsed.stressAndIntonationOk);
+      const matched = hasClearSpeech && Boolean(parsed.matched);
+      const stressAndIntonationOk = hasClearSpeech && Boolean(parsed.stressAndIntonationOk);
       const deductions = Array.isArray(parsed.deductions)
         ? parsed.deductions.map(d => String(d || '').trim()).filter(Boolean)
         : [];
@@ -4280,12 +4433,12 @@
       let stressIntonationScore = Math.max(0, Math.min(35, Math.round(Number(parsed.stressIntonationScore) || 0)));
       let endingClarityScore = Math.max(0, Math.min(25, Math.round(Number(parsed.endingClarityScore) || 0)));
 
-      // 前端 JS 硬性鎖分防呆（徹底杜絕放水）
-      const isNoiseOrChinese = !matched && (
+      // 前端 JS 硬性鎖分防呆（雙重保險：hasClearSpeech=false 或雜音／中文強制 0 分）
+      const isNoiseOrChinese = !hasClearSpeech || (!matched && (
         !rawHeard ||
         (/^(雜音|空白|無聲|靜音|噪音|沒聽到|中文|國語)/.test(rawHeard)) ||
         (/雜音|空白|無聲|靜音|中文|國語/.test(rawHeard) && (phonemeScore + stressIntonationScore + endingClarityScore) <= 25)
-      );
+      ));
 
       let score = 0;
       if (isNoiseOrChinese) {
@@ -4323,6 +4476,9 @@
       return {
         engine: 'gemini_audio',
         model,
+        isAmbientNoise: !hasClearSpeech || isNoiseOrChinese,
+        soundDescription: !hasClearSpeech ? (rawHeard || blindRes.soundDescription || '環境背景音') : '',
+        blindTranscript: blindRes.blindTranscript,
         rawHeard,
         heard: rawHeard,
         heardStressAndIntonation,
@@ -4626,12 +4782,19 @@
           ${interimHtml}
         `;
       } else if (kind === 'analyzing') {
+        const isStep2 = options.stage === 'teacher_score';
+        const stepTitle = isStep2
+          ? '🤖 步驟 2/2：AI 老師正在分析音準與輕重音...'
+          : '🎧 步驟 1/2：偵測人聲與盲聽驗證中...';
+        const stepSub = isStep2
+          ? '已確認清楚英文人聲，正在進行三項發音能力精評，請稍候 1～2 秒'
+          : '先排除環境背景音與雜音，避免誤判，請稍候...';
         box.className = `${outerMargin} bg-indigo-50 border-2 border-indigo-300 text-center space-y-2 transition-all`;
         box.innerHTML = `
           <div class="text-base sm:text-xl font-black text-indigo-700 animate-pulse">
-            🤖 AI 老師正在仔細聆聽你的音準與輕重音...
+            ${stepTitle}
           </div>
-          <p class="text-xs sm:text-sm font-bold text-indigo-500">已轉成 16kHz 標準音檔進行三項能力分析，請稍候 1～3 秒</p>
+          <p class="text-xs sm:text-sm font-bold text-indigo-500">${stepSub}</p>
         `;
       } else if (kind === 'preview_wav') {
         const quotaBanner = options.quotaNotice
@@ -4729,7 +4892,48 @@
         }
       } else if (kind === 'retry') {
         const isAi = options.engine === 'gemini_audio';
+        const isAmbient = Boolean(options.isAmbientNoise);
         const tier = getSpeechTierInfo(0, options.engine || 'browser_stt');
+        const replayId = isSentence ? 'sentenceReplayStandardBtn' : 'speechReplayStandardBtn';
+
+        if (isAmbient) {
+          // 盲聽守門員攔截（環境背景音／雜音／非英文）：不顯示誤導性的 0/40 分項條，改顯示友善重錄提醒＋聽我剛才唸的＋標準音
+          const desc = escapeHtml(options.soundDescription || options.rawHeard || '環境背景音或雜音');
+          const prefix = mode === 'sentence' ? 'sentence' : 'word';
+          const hasReplay = Boolean(latestUserRecording && latestUserRecording.replayUrl && latestUserRecording.mode === mode);
+          const playMineBtnHtml = hasReplay
+            ? `<button id="${prefix}PlayMineBtn" type="button" class="px-3.5 py-2 rounded-2xl bg-white hover:bg-sky-50 text-sky-700 border-2 border-sky-300 font-black text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm transition-colors">
+                <span>▶</span>
+                <span>聽我剛才唸的</span>
+              </button>`
+            : '';
+
+          box.className = `${outerMargin} bg-amber-50 border-2 border-amber-300 text-center space-y-2.5`;
+          box.innerHTML = `
+            <div class="text-base sm:text-xl font-black text-amber-800">
+              🤫 AI 老師只聽到「${desc}」，沒有聽到清楚的英文人聲喔！
+            </div>
+            <p class="text-xs sm:text-sm font-bold text-slate-600">
+              請靠近麥克風大聲唸出「<span class="text-slate-900 font-black">${targetText}</span>」再試一次！
+            </p>
+            <div class="pt-1 flex flex-wrap items-center justify-center gap-2">
+              ${playMineBtnHtml}
+              <button id="${replayId}" type="button" class="btn-3d px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-xs sm:text-sm border-b-4 border-amber-600 inline-flex items-center gap-1.5">
+                <span>🔊</span>
+                <span>先聽一次標準音</span>
+              </button>
+            </div>
+          `;
+          bindReplayControlButtons(mode, rawTargetText, options.targetWord || rawTargetText);
+          const replayBtn = document.getElementById(replayId);
+          if (replayBtn) {
+            replayBtn.addEventListener('click', function () {
+              speakEnglish(rawTargetText, this);
+            });
+          }
+          return;
+        }
+
         const retryTitle = options.extraWordDetected
           ? `😅 多唸了其他字喔！請只唸「${targetText}」`
           : tier.title;
@@ -4749,7 +4953,6 @@
             </div>`
           : '';
         const basicDisclaimer = !isAi ? BASIC_STT_DISCLAIMER_HTML : '';
-        const replayId = isSentence ? 'sentenceReplayStandardBtn' : 'speechReplayStandardBtn';
         box.className = `${outerMargin} ${tier.boxCls} text-center space-y-2.5`;
         box.innerHTML = `
           <div class="text-lg sm:text-2xl font-black ${tier.titleCls}">${retryTitle}</div>
@@ -4774,8 +4977,24 @@
           });
         }
       } else if (kind === 'error') {
+        const prefix = mode === 'sentence' ? 'sentence' : 'word';
+        const hasReplay = Boolean(options.showPlayMineOnly && latestUserRecording && latestUserRecording.replayUrl && latestUserRecording.mode === mode);
+        const playMineHtml = hasReplay
+          ? `<div class="pt-1 flex flex-wrap items-center justify-center gap-2">
+              <button id="${prefix}PlayMineBtn" type="button" class="px-3.5 py-2 rounded-2xl bg-white hover:bg-sky-50 text-sky-700 border-2 border-sky-300 font-black text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm transition-colors">
+                <span>▶</span>
+                <span>聽我剛才唸的</span>
+              </button>
+            </div>`
+          : '';
         box.className = `${outerMargin} bg-slate-100 border-2 border-slate-300 text-center space-y-2`;
-        box.innerHTML = `<p class="text-xs sm:text-base font-bold text-slate-700 leading-relaxed">${escapeHtml(options.message || '無法啟動語音辨識，請再試一次。')}</p>`;
+        box.innerHTML = `
+          <p class="text-xs sm:text-base font-bold text-slate-700 leading-relaxed">${escapeHtml(options.message || '無法啟動語音辨識，請再試一次。')}</p>
+          ${playMineHtml}
+        `;
+        if (hasReplay) {
+          bindReplayControlButtons(mode, rawTargetText, options.targetWord || rawTargetText);
+        }
       }
     }
 
@@ -4899,6 +5118,8 @@
           targetWord,
           heard: result.heard,
           rawHeard: result.rawHeard,
+          isAmbientNoise: result.isAmbientNoise,
+          soundDescription: result.soundDescription,
           heardStressAndIntonation: result.heardStressAndIntonation,
           expectedStressAndIntonation: result.expectedStressAndIntonation,
           stressAndIntonationOk: result.stressAndIntonationOk,
@@ -4959,7 +5180,7 @@
 
       const currentWordObj = state.words[state.learnIndex] || {};
       setMicButtonUI(mode, 'analyzing');
-      renderSpeechFeedback('analyzing', { mode, targetText, targetWord });
+      renderSpeechFeedback('analyzing', { mode, targetText, targetWord, stage: 'blind_check' });
 
       try {
         const result = await evaluateWithGeminiAudio({
@@ -4970,7 +5191,10 @@
           targetText,
           kk: currentWordObj.kk || '',
           syllables: currentWordObj.syllables || targetWord,
-          chunks: currentWordObj.chunks || []
+          chunks: currentWordObj.chunks || [],
+          onStageChange: stage => {
+            renderSpeechFeedback('analyzing', { mode, targetText, targetWord, stage });
+          }
         });
         setMicButtonUI(mode, 'idle');
         applyEvaluatedSpeechResult(result, mode, targetText, targetWord);
@@ -5044,9 +5268,25 @@
             speechRecState.audioStarted = false;
             setMicButtonUI(mode, 'idle');
             if (!wavRes || !wavRes.valid) {
+              if (wavRes && wavRes.replayUrl) {
+                setLatestUserRecording({
+                  mode,
+                  targetWord,
+                  targetText,
+                  nativeBlob: wavRes.nativeBlob,
+                  replayUrl: wavRes.replayUrl,
+                  wavBlob: null,
+                  aiBase64: '',
+                  aiMimeType: 'audio/wav',
+                  durationSec: 0
+                });
+              }
               renderSpeechFeedback('error', {
                 mode,
-                message: '🤫 沒聽到聲音，再大聲一點喔！'
+                targetText,
+                targetWord,
+                showPlayMineOnly: Boolean(wavRes && wavRes.replayUrl),
+                message: '🤫 只偵測到環境背景音，沒聽到清楚人聲喔！'
               });
               return;
             }
@@ -5137,9 +5377,26 @@
             setMicButtonUI(mode, 'idle');
 
             if (!wavRes || !wavRes.valid) {
+              // 保留本地回放（不帶 aiBase64），讓使用者按「▶ 聽我剛才唸的」確認錄到的只是環境底噪
+              if (wavRes && wavRes.replayUrl) {
+                setLatestUserRecording({
+                  mode,
+                  targetWord,
+                  targetText,
+                  nativeBlob: wavRes.nativeBlob,
+                  replayUrl: wavRes.replayUrl,
+                  wavBlob: null,
+                  aiBase64: '',
+                  aiMimeType: 'audio/wav',
+                  durationSec: 0
+                });
+              }
               renderSpeechFeedback('error', {
                 mode,
-                message: '🤫 沒聽到聲音，再大聲一點喔！（不消耗 AI 次數）'
+                targetText,
+                targetWord,
+                showPlayMineOnly: Boolean(wavRes && wavRes.replayUrl),
+                message: '🤫 只偵測到環境背景音，沒聽到清楚人聲喔！（不扣 AI 次數）'
               });
               return;
             }
