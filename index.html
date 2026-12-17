@@ -249,9 +249,20 @@
                 <span id="learnSyllables" class="inline-block px-3 py-1 rounded-xl bg-teal-100 text-teal-800 font-bold text-base sm:text-lg">
                   音節：gua・va
                 </span>
-                <span id="learnSpokenBestBadge" class="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 font-bold text-sm sm:text-base">
-                  🎙️ 尚未口說評分
-                </span>
+                <div class="inline-flex items-center gap-1">
+                  <span id="learnSpokenBestBadge" class="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 font-bold text-sm sm:text-base">
+                    🎙️ 尚未口說評分
+                  </span>
+                  <button
+                    id="resetWordSpokenRecordBtn"
+                    type="button"
+                    title="清除這個單字的口說紀錄，重新測試"
+                    aria-label="清除此單字口說紀錄"
+                    class="hidden w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-300 font-black text-sm flex items-center justify-center transition-colors shrink-0"
+                  >
+                    ↺
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -278,9 +289,37 @@
           </div>
         </div>
 
+        <!-- 口說模式狀態列（AI 老師自動／手動切換、剩餘次數，無 Key 自動降級基礎模式） -->
+        <div id="speechEngineBar" class="mt-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="speechEngineBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-black">
+              🎙️ 基礎辨識模式
+            </span>
+            <span id="speechQuotaBadge" class="hidden text-xs font-bold text-slate-500"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              id="toggleAiAutoModeBtn"
+              type="button"
+              class="hidden px-2.5 py-1 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold text-xs transition-colors"
+              title="切換錄完自動請 AI 評分，或先聽對比再手動送出"
+            >
+              🤖 AI 老師自動評分
+            </button>
+            <button
+              id="openAiTeacherSetupBtn"
+              type="button"
+              class="px-2.5 py-1 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-xs transition-colors"
+              title="填入自己的 Gemini API Key 即可啟用真人耳 AI 老師評分"
+            >
+              🔑 啟用 AI 老師
+            </button>
+          </div>
+        </div>
+
         <!-- 語音跟讀即時辨識與鼓勵回饋區（預設隱藏） -->
-        <div id="speechFeedbackBox" class="hidden mt-5 rounded-3xl p-4 sm:p-5 transition-all">
-          <!-- JS 動態顯示錄音狀態、辨識結果或鼓勵動畫 -->
+        <div id="speechFeedbackBox" class="hidden mt-4 rounded-3xl p-4 sm:p-5 transition-all">
+          <!-- JS 動態顯示錄音狀態、音量條、原音對比回放與評分結果 -->
         </div>
 
         <!-- 字母色塊區：點擊整個單字或單一色塊 -->
@@ -605,15 +644,15 @@
           </div>
           <p id="aiStatusMsg" class="hidden text-sm font-bold"></p>
 
-          <!-- 可折疊：本機自訂 Gemini API Key -->
+          <!-- 可折疊：本機自訂 Gemini API Key 與 AI 老師設定 -->
           <details id="apiKeyDetails" class="rounded-2xl bg-white/80 border border-emerald-200 p-3">
             <summary class="cursor-pointer font-bold text-emerald-800 text-xs sm:text-sm select-none flex items-center justify-between">
-              <span>🔑 進階：設定自己的 Gemini API Key（冷門字自動補查，僅存本機）</span>
+              <span>🔑 進階：設定自己的 Gemini API Key（啟用 AI 口說老師與冷門字補查，僅存本機）</span>
               <span id="apiKeyStatusBadge" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">未設定</span>
             </summary>
-            <div class="mt-3 space-y-2.5">
+            <div class="mt-3 space-y-3">
               <p class="text-xs text-slate-500 leading-relaxed">
-                內建字庫的單字完全不用金鑰即可秒加！若常需要查詢字庫以外的冷門字，可填入自己的 Gemini API Key（僅存本機 localStorage）。
+                內建 3,000 字庫與基礎口說完全不用金鑰！填入自己的 Gemini API Key（僅存於你的瀏覽器 localStorage，絕不上傳）即可啟用「🤖 真人耳 AI 老師評分」與冷門字補查。
               </p>
               <div class="flex flex-col sm:flex-row gap-2">
                 <input
@@ -637,6 +676,45 @@
                     class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs sm:text-sm"
                   >
                     清除
+                  </button>
+                </div>
+              </div>
+
+              <!-- AI 口說老師設定：模型、自動／手動評分與每日上限保護 -->
+              <div class="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-3 space-y-2.5 text-xs">
+                <div class="font-black text-indigo-900">🤖 AI 老師口說評分設定（16kHz WAV 真人耳分析）</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label class="flex flex-col gap-1 font-bold text-slate-700">
+                    <span>使用模型</span>
+                    <select
+                      id="geminiSpeechModelSelect"
+                      class="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white font-mono text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite（預設推薦）</option>
+                      <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（輕量備選）</option>
+                      <option value="gemini-2.5-flash">gemini-2.5-flash（標準模型）</option>
+                      <option value="gemini-2.0-flash">gemini-2.0-flash（穩定備選）</option>
+                    </select>
+                  </label>
+                  <label class="flex flex-col gap-1 font-bold text-slate-700">
+                    <span>評分觸發方式</span>
+                    <select
+                      id="aiAutoModeSelect"
+                      class="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="auto">🤖 AI 老師自動評分（錄完即評）</option>
+                      <option value="manual">🎧 先自己聽對比，點按鈕再請 AI 評分</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-indigo-200/70">
+                  <span id="modalAiQuotaText" class="font-bold text-indigo-800">今日 AI 評分額度：0 / 40 次</span>
+                  <button
+                    id="resetAiQuotaBtn"
+                    type="button"
+                    class="px-2.5 py-1 rounded-xl bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-300 font-bold text-xs transition-colors"
+                  >
+                    🔄 重設今日次數
                   </button>
                 </div>
               </div>
@@ -831,6 +909,15 @@
     const QUIZ_MASTERED_KEY = 'tw_kk_quiz_mastered_v1';
     const FAVORITE_LISTS_KEY = 'tw_kk_favorite_lists_v1';
     const GEMINI_API_KEY_STORAGE = 'tw_kk_gemini_api_key_v1';
+    const GEMINI_SPEECH_SETTINGS_KEY = 'tw_kk_gemini_speech_settings_v1';
+    const GEMINI_SPEECH_QUOTA_KEY = 'tw_kk_gemini_speech_quota_v1';
+    const AI_SPEECH_DEFAULT_DAILY_LIMIT = 40;
+    const AI_SPEECH_ALLOWED_MODELS = [
+      'gemini-3.1-flash-lite',
+      'gemini-2.5-flash-lite',
+      'gemini-2.5-flash',
+      'gemini-2.0-flash'
+    ];
 
     const DEFAULT_FAVORITE_LIST_NAMES = [
       '🌟 第 1 關：暖身起跑包',
@@ -983,7 +1070,13 @@
       dbFilterTopic: 'all',
       dbVisibleLimit: 20,
       spokenMastered: new Set(),
-      spokenRecords: {}, // { [wordLower]: { stars: 1..5, score: 60..100 } }
+      spokenRecords: {}, // { [wordLower]: { stars: 1..5, score: 40..100 } }
+      speechWeakChunks: [], // AI 老師標記需加強的字母積木（小寫比對）
+      aiSpeechSettings: {
+        autoScore: true,
+        model: 'gemini-3.1-flash-lite',
+        dailyLimit: AI_SPEECH_DEFAULT_DAILY_LIMIT
+      },
       quizMastered: new Set(),
       favoriteLists: [], // 10 組固定插槽 { id: 1..10, name, words }
       activeFavoriteListId: null,
@@ -1083,7 +1176,7 @@
         ? { stars: Number(state.spokenRecords[lw].stars) || 0, score: Number(state.spokenRecords[lw].score) || 0 }
         : { stars: 0, score: 0 };
       const cleanStars = Math.max(1, Math.min(5, Math.round(stars)));
-      const cleanScore = Math.max(60, Math.min(100, Math.round(score)));
+      const cleanScore = Math.max(40, Math.min(100, Math.round(score)));
       const next = {
         stars: Math.max(prev.stars, cleanStars),
         score: Math.max(prev.score, cleanScore)
@@ -1094,6 +1187,97 @@
       rebuildSpokenMasteredSet();
       saveSpokenStarsToStorage();
       return { prev, next, isNewBest, isNewlyPassed };
+    }
+
+    function clearWordSpokenRecord(word) {
+      const lw = String(word || '').trim().toLowerCase();
+      if (!lw || !state.spokenRecords[lw]) return false;
+      delete state.spokenRecords[lw];
+      rebuildSpokenMasteredSet();
+      saveSpokenStarsToStorage();
+      return true;
+    }
+
+    function getLocalDateKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function loadAiSpeechSettings() {
+      try {
+        const saved = localStorage.getItem(GEMINI_SPEECH_SETTINGS_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed === 'object') {
+            const model = AI_SPEECH_ALLOWED_MODELS.includes(parsed.model)
+              ? parsed.model
+              : 'gemini-3.1-flash-lite';
+            state.aiSpeechSettings = {
+              autoScore: parsed.autoScore !== false,
+              model,
+              dailyLimit: Number(parsed.dailyLimit) > 0 ? Math.round(Number(parsed.dailyLimit)) : AI_SPEECH_DEFAULT_DAILY_LIMIT
+            };
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('讀取 AI 口說設定失敗：', err);
+      }
+      state.aiSpeechSettings = {
+        autoScore: true,
+        model: 'gemini-3.1-flash-lite',
+        dailyLimit: AI_SPEECH_DEFAULT_DAILY_LIMIT
+      };
+    }
+
+    function saveAiSpeechSettings() {
+      try {
+        localStorage.setItem(GEMINI_SPEECH_SETTINGS_KEY, JSON.stringify(state.aiSpeechSettings));
+      } catch (err) {
+        console.warn('儲存 AI 口說設定失敗：', err);
+      }
+    }
+
+    function getAiSpeechDailyQuota() {
+      const today = getLocalDateKey();
+      const limit = state.aiSpeechSettings.dailyLimit || AI_SPEECH_DEFAULT_DAILY_LIMIT;
+      try {
+        const saved = localStorage.getItem(GEMINI_SPEECH_QUOTA_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.date === today) {
+            const used = Math.max(0, Math.round(Number(parsed.count) || 0));
+            return { date: today, used, limit, remaining: Math.max(0, limit - used) };
+          }
+        }
+      } catch (err) {
+        console.warn('讀取 AI 評分今日次數失敗：', err);
+      }
+      return { date: today, used: 0, limit, remaining: limit };
+    }
+
+    function incrementAiSpeechDailyQuota() {
+      const q = getAiSpeechDailyQuota();
+      const nextCount = q.used + 1;
+      try {
+        localStorage.setItem(GEMINI_SPEECH_QUOTA_KEY, JSON.stringify({ date: q.date, count: nextCount }));
+      } catch (err) {
+        console.warn('儲存 AI 評分今日次數失敗：', err);
+      }
+      return { date: q.date, used: nextCount, limit: q.limit, remaining: Math.max(0, q.limit - nextCount) };
+    }
+
+    function resetAiSpeechDailyQuota() {
+      const today = getLocalDateKey();
+      try {
+        localStorage.setItem(GEMINI_SPEECH_QUOTA_KEY, JSON.stringify({ date: today, count: 0 }));
+      } catch (err) {
+        console.warn('重設 AI 評分今日次數失敗：', err);
+      }
+      updateSpeechEngineUI();
     }
 
     function loadSpokenStarsFromStorage() {
@@ -1110,7 +1294,7 @@
               if (lw && stars >= 1 && stars <= 5) {
                 records[lw] = {
                   stars: Math.round(stars),
-                  score: Number.isFinite(score) ? Math.max(60, Math.min(100, Math.round(score))) : (stars >= 5 ? 96 : stars * 10 + 45)
+                  score: Number.isFinite(score) ? Math.max(40, Math.min(100, Math.round(score))) : (stars >= 5 ? 96 : stars * 10 + 45)
                 };
               }
             });
@@ -2088,14 +2272,19 @@
       }
     }
 
-    function speakEnglish(text, triggerBtn = null, rateOverride = null) {
+    function speakEnglish(text, triggerBtn = null, rateOverride = null, onFinished = null) {
       const cleanText = String(text || '').trim();
-      if (!cleanText) return;
+      if (!cleanText) {
+        if (typeof onFinished === 'function') onFinished();
+        return;
+      }
 
       stopPhonemeAudio();
+      if (typeof stopUserReplayAudio === 'function') stopUserReplayAudio();
       if (speechRecState.isListening) stopSpeechPractice(true);
       if (!('speechSynthesis' in window)) {
         showToast('🔇 你的瀏覽器不支援語音朗讀功能，請改用 Safari 或 Chrome 開啟喔！', 'error');
+        if (typeof onFinished === 'function') onFinished();
         return;
       }
 
@@ -2117,6 +2306,12 @@
       }
 
       const rate = rateOverride !== null ? rateOverride : state.speechRate;
+      let finishCallbackFired = false;
+      const invokeOnFinished = () => {
+        if (finishCallbackFired) return;
+        finishCallbackFired = true;
+        if (typeof onFinished === 'function') onFinished();
+      };
 
       const doSpeak = (useCustomVoice, isRetry = false) => {
         if (myToken !== speechSpeakToken) return;
@@ -2148,7 +2343,7 @@
           let hasStarted = false;
           let hasFinished = false;
 
-          const finishUI = () => {
+          const finishUI = (shouldNotify = true) => {
             if (hasFinished) return;
             hasFinished = true;
             clearTimeout(speechWatchdogTimer);
@@ -2156,6 +2351,9 @@
             if (myToken === speechSpeakToken && triggerBtn) {
               triggerBtn.classList.remove('speaking-pulse');
               if (activeSpeechBtn === triggerBtn) activeSpeechBtn = null;
+            }
+            if (shouldNotify && myToken === speechSpeakToken) {
+              invokeOnFinished();
             }
           };
 
@@ -2168,7 +2366,7 @@
               speechSpeakTimer = setTimeout(() => doSpeak(false, true), 60);
               return;
             }
-            finishUI();
+            finishUI(true);
             const isLineInApp = /Line\//i.test(navigator.userAgent || '');
             showToast(
               isLineInApp
@@ -2185,13 +2383,13 @@
           };
 
           utter.onend = () => {
-            finishUI();
+            finishUI(true);
           };
 
           utter.onerror = evt => {
             const errCode = evt && evt.error;
             if (errCode === 'canceled' || errCode === 'interrupted') {
-              finishUI();
+              finishUI(false);
               return;
             }
             retryWithoutVoiceOrWarn();
@@ -2217,6 +2415,7 @@
           if (myToken === speechSpeakToken && triggerBtn) {
             triggerBtn.classList.remove('speaking-pulse');
           }
+          invokeOnFinished();
         }
       };
 
@@ -2231,6 +2430,7 @@
         }
       } catch (err) {
         console.error('語音播放錯誤：', err);
+        invokeOnFinished();
       }
     }
 
@@ -2940,11 +3140,12 @@
         .filter(Boolean);
     }
 
-    function getSpeechTierInfo(stars) {
+    function getSpeechTierInfo(stars, engine = 'browser_stt') {
+      const isAi = engine === 'gemini_audio' || engine === 'azure_speech';
       if (stars >= 5) {
         return {
           stars: 5,
-          title: '🏆 滿分 5 顆星！簡直像外國老師！',
+          title: isAi ? '🏆 滿分 5 顆星！簡直像外國老師！' : '🌟 辨識超清楚！系統一聽就懂！',
           boxCls: 'bg-gradient-to-b from-amber-50 to-emerald-50 border-2 border-emerald-400',
           titleCls: 'text-emerald-600',
           scoreCls: 'bg-emerald-500 text-white'
@@ -3008,40 +3209,513 @@
       return html;
     }
 
+    function scoreToAiStars(score) {
+      const s = Number(score) || 0;
+      if (s >= 90) return 5;
+      if (s >= 80) return 4;
+      if (s >= 70) return 3;
+      if (s >= 60) return 2;
+      if (s >= 40) return 1;
+      return 0;
+    }
+
+    // ============================================================
+    // 4.2.1 跨平台統一 16kHz 單聲道 WAV 錄音引擎 ＋ 音量條 ＋ 靜音自動停 ＋ 原音對比回放
+    //       （相容 iPad Safari / iPhone / Android / Desktop，預留 Azure Speech 共用格式）
+    // ============================================================
+    const wavRecState = {
+      isRecording: false,
+      purpose: 'ai', // 'ai' | 'compare_only' | 'parallel_stt'
+      mode: 'word',
+      stream: null,
+      audioCtx: null,
+      sourceNode: null,
+      analyserNode: null,
+      processorNode: null,
+      zeroGainNode: null,
+      chunks: [],
+      sampleRate: 44100,
+      startedAt: 0,
+      hasDetectedVoice: false,
+      voiceActiveMs: 0,
+      lastVoiceAt: 0,
+      lastFrameAt: 0,
+      rafId: null,
+      maxTimer: null,
+      finishCallback: null
+    };
+
+    let latestUserRecording = null; // { mode, targetWord, targetText, wavBlob, wavUrl, wavBase64, durationSec }
+    let activeUserReplayAudio = null;
+    let activeUserReplayBtn = null;
+    let compareReplayTimer = null;
+
+    function stopUserReplayAudio() {
+      clearTimeout(compareReplayTimer);
+      compareReplayTimer = null;
+      if (activeUserReplayAudio) {
+        try {
+          activeUserReplayAudio.onended = null;
+          activeUserReplayAudio.onerror = null;
+          activeUserReplayAudio.pause();
+          activeUserReplayAudio.currentTime = 0;
+        } catch (err) {}
+        activeUserReplayAudio = null;
+      }
+      if (activeUserReplayBtn) {
+        activeUserReplayBtn.classList.remove('speaking-pulse');
+        activeUserReplayBtn = null;
+      }
+    }
+
+    function clearLatestUserRecording() {
+      stopUserReplayAudio();
+      if (latestUserRecording && latestUserRecording.wavUrl) {
+        try {
+          URL.revokeObjectURL(latestUserRecording.wavUrl);
+        } catch (err) {}
+      }
+      latestUserRecording = null;
+    }
+
+    function setLatestUserRecording(recData) {
+      clearLatestUserRecording();
+      latestUserRecording = recData;
+    }
+
+    function playUserRecording(triggerBtn = null) {
+      if (!latestUserRecording || !latestUserRecording.wavUrl) {
+        showToast('還沒有可重播的錄音，先按麥克風唸一次喔！', 'info');
+        return;
+      }
+      stopPhonemeAudio();
+      cancelEnglishSpeech();
+      stopUserReplayAudio();
+
+      const audio = new Audio(latestUserRecording.wavUrl);
+      activeUserReplayAudio = audio;
+      if (triggerBtn) {
+        activeUserReplayBtn = triggerBtn;
+        triggerBtn.classList.add('speaking-pulse');
+      }
+      const cleanup = () => {
+        if (activeUserReplayAudio === audio) activeUserReplayAudio = null;
+        if (triggerBtn) triggerBtn.classList.remove('speaking-pulse');
+        if (activeUserReplayBtn === triggerBtn) activeUserReplayBtn = null;
+      };
+      audio.onended = cleanup;
+      audio.onerror = () => {
+        cleanup();
+        showToast('無法播放剛才的錄音，請再錄一次試試喔！', 'error');
+      };
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => cleanup());
+      }
+    }
+
+    function playCompareStandardThenMine(targetText, triggerBtn = null) {
+      if (!latestUserRecording || !latestUserRecording.wavUrl) {
+        speakEnglish(targetText, triggerBtn);
+        return;
+      }
+      stopPhonemeAudio();
+      stopUserReplayAudio();
+      speakEnglish(targetText, triggerBtn, null, () => {
+        if (!latestUserRecording || !latestUserRecording.wavUrl) return;
+        clearTimeout(compareReplayTimer);
+        compareReplayTimer = setTimeout(() => {
+          playUserRecording(triggerBtn);
+        }, 320);
+      });
+    }
+
+    function mergeFloat32Chunks(chunks) {
+      let totalLen = 0;
+      for (let i = 0; i < chunks.length; i++) totalLen += chunks[i].length;
+      const merged = new Float32Array(totalLen);
+      let offset = 0;
+      for (let i = 0; i < chunks.length; i++) {
+        merged.set(chunks[i], offset);
+        offset += chunks[i].length;
+      }
+      return merged;
+    }
+
+    // 裁切頭尾靜音並計算有效人聲秒數
+    function analyzeAndTrimFloat32(samples, sampleRate) {
+      const winSize = Math.max(160, Math.floor(sampleRate * 0.02)); // 20ms 窗格
+      const voiceThreshold = 0.014;
+      let firstVoiceIdx = -1;
+      let lastVoiceIdx = -1;
+      let activeWindows = 0;
+      let peakRms = 0;
+
+      for (let i = 0; i < samples.length; i += winSize) {
+        const end = Math.min(samples.length, i + winSize);
+        let sumSq = 0;
+        for (let j = i; j < end; j++) {
+          sumSq += samples[j] * samples[j];
+        }
+        const rms = Math.sqrt(sumSq / Math.max(1, end - i));
+        if (rms > peakRms) peakRms = rms;
+        if (rms >= voiceThreshold) {
+          activeWindows += 1;
+          if (firstVoiceIdx === -1) firstVoiceIdx = i;
+          lastVoiceIdx = end;
+        }
+      }
+
+      const activeSec = (activeWindows * winSize) / sampleRate;
+      if (firstVoiceIdx === -1 || lastVoiceIdx <= firstVoiceIdx) {
+        return { trimmed: new Float32Array(0), activeSec: 0, peakRms };
+      }
+
+      const padSamples = Math.floor(sampleRate * 0.14);
+      const start = Math.max(0, firstVoiceIdx - padSamples);
+      const end = Math.min(samples.length, lastVoiceIdx + padSamples);
+      return {
+        trimmed: samples.slice(start, end),
+        activeSec,
+        peakRms
+      };
+    }
+
+    // 使用 OfflineAudioContext 重新取樣成 16kHz 單聲道（附線性內插備援）
+    async function resampleTo16kMono(samples, inputSampleRate) {
+      const targetRate = 16000;
+      if (!samples || samples.length === 0) return new Float32Array(0);
+      if (inputSampleRate === targetRate) return samples;
+
+      const targetLength = Math.max(1, Math.round((samples.length * targetRate) / inputSampleRate));
+      const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (OfflineCtx) {
+        try {
+          const offlineCtx = new OfflineCtx(1, targetLength, targetRate);
+          const srcBuf = offlineCtx.createBuffer(1, samples.length, inputSampleRate);
+          srcBuf.copyToChannel(samples, 0);
+          const srcNode = offlineCtx.createBufferSource();
+          srcNode.buffer = srcBuf;
+          srcNode.connect(offlineCtx.destination);
+          srcNode.start(0);
+          const rendered = await offlineCtx.startRendering();
+          return rendered.getChannelData(0);
+        } catch (err) {
+          // 若 OfflineAudioContext 失敗則退回線性內插
+        }
+      }
+
+      const out = new Float32Array(targetLength);
+      const ratio = inputSampleRate / targetRate;
+      for (let i = 0; i < targetLength; i++) {
+        const pos = i * ratio;
+        const idx = Math.floor(pos);
+        const frac = pos - idx;
+        const s0 = samples[Math.min(idx, samples.length - 1)] || 0;
+        const s1 = samples[Math.min(idx + 1, samples.length - 1)] || s0;
+        out[i] = s0 + (s1 - s0) * frac;
+      }
+      return out;
+    }
+
+    // 封裝標準 16kHz / 16-bit / 單聲道 WAV Blob（44-byte RIFF header）
+    function encodeWav16kMono(floatSamples, sampleRate = 16000) {
+      const numSamples = floatSamples.length;
+      const dataSize = numSamples * 2;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) {
+          view.setUint8(offset + i, str.charCodeAt(i));
+        }
+      };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true); // PCM chunk size
+      view.setUint16(20, 1, true); // PCM format
+      view.setUint16(22, 1, true); // mono
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true); // byte rate
+      view.setUint16(32, 2, true); // block align
+      view.setUint16(34, 16, true); // bits per sample
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      let offset = 44;
+      for (let i = 0; i < numSamples; i++) {
+        const clamped = Math.max(-1, Math.min(1, floatSamples[i]));
+        view.setInt16(offset, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+        offset += 2;
+      }
+
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const dataUrl = String(reader.result || '');
+          const commaIdx = dataUrl.indexOf(',');
+          resolve(commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '');
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function releaseWavRecorderHardware() {
+      cancelAnimationFrame(wavRecState.rafId);
+      clearTimeout(wavRecState.maxTimer);
+      wavRecState.rafId = null;
+      wavRecState.maxTimer = null;
+
+      try {
+        if (wavRecState.processorNode) {
+          wavRecState.processorNode.onaudioprocess = null;
+          wavRecState.processorNode.disconnect();
+        }
+      } catch (err) {}
+      try { if (wavRecState.analyserNode) wavRecState.analyserNode.disconnect(); } catch (err) {}
+      try { if (wavRecState.sourceNode) wavRecState.sourceNode.disconnect(); } catch (err) {}
+      try { if (wavRecState.zeroGainNode) wavRecState.zeroGainNode.disconnect(); } catch (err) {}
+
+      // 務必立即釋放麥克風軌，避免 iPad 橘燈常駐或喇叭音量被壓低
+      if (wavRecState.stream) {
+        try {
+          wavRecState.stream.getTracks().forEach(t => t.stop());
+        } catch (err) {}
+      }
+      if (wavRecState.audioCtx) {
+        try {
+          wavRecState.audioCtx.close();
+        } catch (err) {}
+      }
+
+      wavRecState.stream = null;
+      wavRecState.audioCtx = null;
+      wavRecState.sourceNode = null;
+      wavRecState.analyserNode = null;
+      wavRecState.processorNode = null;
+      wavRecState.zeroGainNode = null;
+    }
+
+    async function stopWavRecording(abort = false) {
+      if (!wavRecState.isRecording) {
+        releaseWavRecorderHardware();
+        return null;
+      }
+      wavRecState.isRecording = false;
+      const chunksCopy = wavRecState.chunks.slice();
+      const inputRate = wavRecState.sampleRate || 44100;
+      const finishCb = wavRecState.finishCallback;
+      wavRecState.chunks = [];
+      wavRecState.finishCallback = null;
+
+      releaseWavRecorderHardware();
+
+      if (abort) return null;
+
+      const merged = mergeFloat32Chunks(chunksCopy);
+      const { trimmed, activeSec, peakRms } = analyzeAndTrimFloat32(merged, inputRate);
+      let wavResult = { valid: false, activeSec, peakRms, wavBlob: null, wavUrl: '', wavBase64: '', durationSec: 0 };
+
+      if (trimmed.length > 0 && activeSec >= 0.3) {
+        const resampled = await resampleTo16kMono(trimmed, inputRate);
+        const wavBlob = encodeWav16kMono(resampled, 16000);
+        const wavUrl = URL.createObjectURL(wavBlob);
+        const wavBase64 = await blobToBase64(wavBlob);
+        wavResult = {
+          valid: true,
+          activeSec,
+          peakRms,
+          wavBlob,
+          wavUrl,
+          wavBase64,
+          durationSec: resampled.length / 16000
+        };
+      }
+
+      if (typeof finishCb === 'function') {
+        finishCb(wavResult);
+      }
+      return wavResult;
+    }
+
+    async function startWavRecording({ mode = 'word', purpose = 'ai', targetText = '', onReady = null, onFinished = null }) {
+      await stopWavRecording(true);
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        throw new Error('NO_MEDIA_DEVICES');
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
+
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) {
+        stream.getTracks().forEach(t => t.stop());
+        throw new Error('NO_AUDIO_CONTEXT');
+      }
+
+      const recCtx = new AudioContextClass();
+      if (recCtx.state === 'suspended') {
+        try { await recCtx.resume(); } catch (err) {}
+      }
+
+      const sourceNode = recCtx.createMediaStreamSource(stream);
+      const analyserNode = recCtx.createAnalyser();
+      analyserNode.fftSize = 1024;
+      analyserNode.smoothingTimeConstant = 0.25;
+
+      const processorNode = recCtx.createScriptProcessor(4096, 1, 1);
+      const zeroGainNode = recCtx.createGain();
+      zeroGainNode.gain.value = 0;
+
+      wavRecState.isRecording = true;
+      wavRecState.purpose = purpose;
+      wavRecState.mode = mode;
+      wavRecState.stream = stream;
+      wavRecState.audioCtx = recCtx;
+      wavRecState.sourceNode = sourceNode;
+      wavRecState.analyserNode = analyserNode;
+      wavRecState.processorNode = processorNode;
+      wavRecState.zeroGainNode = zeroGainNode;
+      wavRecState.chunks = [];
+      wavRecState.sampleRate = recCtx.sampleRate || 44100;
+      wavRecState.startedAt = Date.now();
+      wavRecState.hasDetectedVoice = false;
+      wavRecState.voiceActiveMs = 0;
+      wavRecState.lastVoiceAt = 0;
+      wavRecState.lastFrameAt = Date.now();
+      wavRecState.finishCallback = onFinished;
+
+      processorNode.onaudioprocess = evt => {
+        if (!wavRecState.isRecording) return;
+        const input = evt.inputBuffer.getChannelData(0);
+        wavRecState.chunks.push(new Float32Array(input));
+      };
+
+      sourceNode.connect(analyserNode);
+      analyserNode.connect(processorNode);
+      processorNode.connect(zeroGainNode);
+      zeroGainNode.connect(recCtx.destination);
+
+      if (typeof onReady === 'function') {
+        onReady();
+      }
+
+      // 即時音量條 ＋ 簡易 VAD 靜音自動停（僅在主錄音模式啟用自動停）
+      const timeData = new Uint8Array(analyserNode.fftSize);
+      const maxDurationMs = mode === 'sentence' ? 12000 : 6000;
+      const vadThreshold = 0.018;
+      const vadSilenceStopMs = 900;
+
+      const tickMeter = () => {
+        if (!wavRecState.isRecording || !wavRecState.analyserNode) return;
+        const now = Date.now();
+        const dt = Math.min(120, Math.max(0, now - wavRecState.lastFrameAt));
+        wavRecState.lastFrameAt = now;
+
+        wavRecState.analyserNode.getByteTimeDomainData(timeData);
+        let sumSq = 0;
+        for (let i = 0; i < timeData.length; i++) {
+          const v = (timeData[i] - 128) / 128;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / timeData.length);
+        const pct = Math.min(100, Math.round(rms * 420));
+
+        const meterFill = document.getElementById(mode === 'sentence' ? 'sentenceMicVolumeBarFill' : 'micVolumeBarFill');
+        if (meterFill) {
+          meterFill.style.width = `${Math.max(6, pct)}%`;
+        }
+
+        if (rms >= vadThreshold) {
+          wavRecState.hasDetectedVoice = true;
+          wavRecState.voiceActiveMs += dt;
+          wavRecState.lastVoiceAt = now;
+        } else if (
+          purpose !== 'parallel_stt' &&
+          wavRecState.hasDetectedVoice &&
+          wavRecState.voiceActiveMs >= 260 &&
+          !speechRecState.isPointerHolding &&
+          now - wavRecState.lastVoiceAt >= vadSilenceStopMs
+        ) {
+          // 偵測到人聲後連續安靜 0.9 秒自動停止
+          stopSpeechPractice(false);
+          return;
+        }
+
+        wavRecState.rafId = requestAnimationFrame(tickMeter);
+      };
+      wavRecState.rafId = requestAnimationFrame(tickMeter);
+
+      if (purpose !== 'parallel_stt') {
+        wavRecState.maxTimer = setTimeout(() => {
+          if (wavRecState.isRecording) {
+            stopSpeechPractice(false);
+          }
+        }, maxDurationMs);
+      }
+    }
+
+    // ============================================================
+    // 4.2.2 抽象化雙評分介面（未來可無痛擴充 evaluateWithAzureSpeech）
+    //       1) evaluateWithBrowserSTT（無 Key 免費基礎模式，已修復多字與評分漏洞）
+    //       2) evaluateWithGeminiAudio（BYOK 16kHz WAV 真人耳 AI 老師，嚴格防放水）
+    // ============================================================
     function evaluateSpokenWord(alternatives, targetWord) {
       const target = normalizeEnglishText(targetWord);
       const normAlts = normalizeSpeechAlternatives(alternatives);
       const firstHeard = normAlts[0] ? normAlts[0].transcript.trim() : '';
-      if (!target) return { passed: false, matched: false, stars: 0, score: 0, heard: firstHeard };
+      if (!target) {
+        return { engine: 'browser_stt', passed: false, matched: false, stars: 0, score: 0, heard: firstHeard, rawHeard: firstHeard };
+      }
 
       const targetNoSpace = target.replace(/\s+/g, '');
       const isMultiWord = target.includes(' ');
       let bestMatch = null;
+      let sawExtraWords = false;
 
       normAlts.forEach((alt, idx) => {
         const rawAlt = alt.transcript;
         const cleaned = normalizeEnglishText(rawAlt);
         if (!cleaned) return;
+        const tokens = cleaned.split(' ').filter(Boolean);
+
+        // 漏洞修復 1：目標為單一單字但辨識結果包含多個字（如目標 cream 聽到 ice cream）→ 直接判 0 星並提醒多唸了字
+        if (!isMultiWord && tokens.length > 1) {
+          // 例外：只有去空格後完全等於目標（例如 watermelon 被拆成 water melon）才歸為 fuzzy，其餘多字一律不放過
+          const cleanedNoSpace = cleaned.replace(/\s+/g, '');
+          if (cleanedNoSpace !== targetNoSpace) {
+            if (tokens.some(t => singleTokenMatchesTarget(t, target))) {
+              sawExtraWords = true;
+            }
+            return;
+          }
+        }
 
         let matchKind = null;
         if (cleaned === target) {
           matchKind = 'exact';
-        } else if (areHomophones(cleaned, target)) {
-          matchKind = 'tolerant';
+        } else if (!isMultiWord && tokens.length === 1 && areHomophones(cleaned, target)) {
+          matchKind = 'homophone';
         } else if (isMultiWord && (cleaned.includes(target) || cleaned.includes(target + 's'))) {
-          matchKind = 'tolerant';
+          matchKind = 'fuzzy';
         } else {
           const cleanedNoSpace = cleaned.replace(/\s+/g, '');
-          if (
-            singleTokenMatchesTarget(cleanedNoSpace, targetNoSpace) ||
-            (targetNoSpace.length >= 5 && cleanedNoSpace.includes(targetNoSpace))
-          ) {
-            matchKind = 'tolerant';
-          } else {
-            const tokens = cleaned.split(' ');
-            if (tokens.some(token => singleTokenMatchesTarget(token, target))) {
-              matchKind = 'tolerant';
-            }
+          if (cleanedNoSpace === targetNoSpace || singleTokenMatchesTarget(cleanedNoSpace, targetNoSpace)) {
+            matchKind = 'fuzzy';
           }
         }
 
@@ -3052,52 +3726,97 @@
 
         let stars = 1;
         let score = 62;
+        let note = '';
 
-        if (matchKind === 'tolerant' && ((hasValidConf && conf < 0.75) || idx >= 3)) {
-          // 同音字／複合詞／模糊容錯且低信心度或第 4 順位之後命中：1 顆鼓勵星（60～64 分）
-          stars = 1;
-          score = hasValidConf ? Math.max(60, Math.min(64, Math.round(60 + (conf / 0.75) * 4))) : 62;
-        } else if (idx === 0) {
+        if (matchKind === 'fuzzy') {
+          // fuzzy（單複數／去空格拆字／編輯距離容錯）：上限 2 顆星 72 分
+          stars = idx <= 2 ? 2 : 1;
+          score = stars === 2
+            ? (hasValidConf ? Math.max(65, Math.min(72, Math.round(65 + conf * 7))) : 70)
+            : 62;
+          note = '接近目標發音，建議聽一次標準音把每個音節唸更清楚！';
+        } else if (matchKind === 'homophone') {
+          // homophone（同音異字）：上限 4 顆星 88 分
           if (!hasValidConf) {
-            // iOS Safari 等瀏覽器回傳 confidence <= 0 或未定義時，預設給予 96 分 5 顆星
-            stars = 5;
-            score = 96;
-          } else if (conf >= 0.90) {
-            stars = 5;
-            score = Math.max(95, Math.min(100, Math.round(95 + ((conf - 0.90) / 0.10) * 5)));
-          } else if (conf >= 0.75) {
-            stars = 4;
-            score = Math.max(85, Math.min(94, Math.round(85 + ((conf - 0.75) / 0.14) * 9)));
-          } else {
             stars = 3;
-            score = Math.max(75, Math.min(84, Math.round(75 + (conf / 0.75) * 9)));
+            score = 80;
+            note = '此瀏覽器未提供清楚度分數，建議用標準音輪播對比語調';
+          } else if (idx === 0 && conf >= 0.85) {
+            stars = 4;
+            score = Math.max(82, Math.min(88, Math.round(82 + ((conf - 0.85) / 0.15) * 6)));
+          } else if (idx <= 1 && conf >= 0.65) {
+            stars = 3;
+            score = Math.max(75, Math.min(81, Math.round(75 + conf * 6)));
+          } else if (idx <= 2) {
+            stars = 2;
+            score = Math.max(65, Math.min(73, Math.round(65 + conf * 8)));
+          } else {
+            stars = 1;
+            score = 62;
           }
-        } else if (idx === 1) {
-          stars = 3;
-          score = hasValidConf ? Math.max(75, Math.min(84, Math.round(75 + conf * 9))) : 80;
-        } else if (idx === 2) {
-          stars = 2;
-          score = hasValidConf ? Math.max(65, Math.min(74, Math.round(65 + conf * 9))) : 70;
         } else {
-          stars = 1;
-          score = hasValidConf ? Math.max(60, Math.min(64, Math.round(60 + conf * 4))) : 62;
+          // exact：收緊信心度門檻（>= 0.96 才 5 顆星）；iOS Safari 無信心度誠實給 3 顆星過關並加註提醒
+          if (idx === 0) {
+            if (!hasValidConf) {
+              stars = 3;
+              score = 80;
+              note = '此瀏覽器未提供清楚度分數，建議用標準音輪播對比語調';
+            } else if (conf >= 0.96) {
+              stars = 5;
+              score = Math.max(95, Math.min(100, Math.round(95 + ((conf - 0.96) / 0.04) * 5)));
+            } else if (conf >= 0.85) {
+              stars = 4;
+              score = Math.max(85, Math.min(94, Math.round(85 + ((conf - 0.85) / 0.11) * 9)));
+            } else if (conf >= 0.70) {
+              stars = 3;
+              score = Math.max(75, Math.min(84, Math.round(75 + ((conf - 0.70) / 0.15) * 9)));
+            } else {
+              stars = 3;
+              score = Math.max(75, Math.min(79, Math.round(75 + (conf / 0.70) * 4)));
+            }
+          } else if (idx === 1) {
+            stars = 3;
+            score = hasValidConf ? Math.max(75, Math.min(82, Math.round(75 + conf * 7))) : 78;
+          } else if (idx === 2) {
+            stars = 2;
+            score = hasValidConf ? Math.max(65, Math.min(74, Math.round(65 + conf * 9))) : 70;
+          } else {
+            stars = 1;
+            score = hasValidConf ? Math.max(60, Math.min(64, Math.round(60 + conf * 4))) : 62;
+          }
         }
 
         if (!bestMatch || score > bestMatch.score || (score === bestMatch.score && stars > bestMatch.stars)) {
           bestMatch = {
+            engine: 'browser_stt',
             passed: stars >= 3,
             matched: true,
             stars,
             score,
             heard: rawAlt.trim(),
+            rawHeard: rawAlt.trim(),
             matchKind,
-            rank: idx + 1
+            rank: idx + 1,
+            note,
+            deductions: [],
+            weakChunks: []
           };
         }
       });
 
       if (bestMatch) return bestMatch;
-      return { passed: false, matched: false, stars: 0, score: 0, heard: firstHeard };
+      return {
+        engine: 'browser_stt',
+        passed: false,
+        matched: false,
+        stars: 0,
+        score: 0,
+        heard: firstHeard,
+        rawHeard: firstHeard,
+        extraWordDetected: sawExtraWords,
+        deductions: sawExtraWords ? [`多唸了其他字（目標只有「${targetWord}」）`] : [],
+        weakChunks: []
+      };
     }
 
     function evaluateSpokenSentence(alternatives, targetSentence, targetWord) {
@@ -3105,7 +3824,9 @@
       const targetWordNorm = normalizeEnglishText(targetWord);
       const normAlts = normalizeSpeechAlternatives(alternatives);
       const firstHeard = normAlts[0] ? normAlts[0].transcript.trim() : '';
-      if (targetTokens.length === 0) return { passed: false, matched: false, stars: 0, score: 0, heard: firstHeard };
+      if (targetTokens.length === 0) {
+        return { engine: 'browser_stt', passed: false, matched: false, stars: 0, score: 0, heard: firstHeard, rawHeard: firstHeard };
+      }
 
       let bestMatch = null;
       normAlts.forEach((alt, idx) => {
@@ -3133,40 +3854,46 @@
 
         let stars = 1;
         let score = 62;
+        let note = '';
 
         if (isEncourageMatch) {
           stars = 1;
           score = Math.max(60, Math.min(64, Math.round(60 + ratio * 4)));
         } else if (idx === 0) {
-          if (ratio >= 0.85) {
+          if (ratio >= 0.90) {
             if (!hasValidConf) {
+              stars = 3;
+              score = 80;
+              note = '此瀏覽器未提供清楚度分數，建議用標準音輪播對比語調';
+            } else if (conf >= 0.96) {
               stars = 5;
-              score = 96;
-            } else if (conf >= 0.90) {
-              stars = 5;
-              score = Math.max(95, Math.min(100, Math.round(95 + ((conf - 0.90) / 0.10) * 5)));
-            } else if (conf >= 0.75) {
+              score = Math.max(95, Math.min(100, Math.round(95 + ((conf - 0.96) / 0.04) * 5)));
+            } else if (conf >= 0.85) {
               stars = 4;
-              score = Math.max(85, Math.min(94, Math.round(85 + ((conf - 0.75) / 0.14) * 9)));
+              score = Math.max(85, Math.min(94, Math.round(85 + ((conf - 0.85) / 0.11) * 9)));
             } else {
               stars = 3;
-              score = Math.max(75, Math.min(84, Math.round(75 + (conf / 0.75) * 9)));
+              score = Math.max(75, Math.min(84, Math.round(75 + (conf / 0.85) * 9)));
             }
           } else if (ratio >= 0.70) {
-            if (!hasValidConf || conf >= 0.75) {
+            if (!hasValidConf) {
+              stars = 3;
+              score = 78;
+              note = '此瀏覽器未提供清楚度分數，建議用標準音輪播對比語調';
+            } else if (conf >= 0.85) {
               stars = 4;
-              score = hasValidConf ? Math.max(85, Math.min(92, Math.round(85 + ((conf - 0.75) / 0.25) * 7))) : 88;
+              score = Math.max(85, Math.min(91, Math.round(85 + ((conf - 0.85) / 0.15) * 6)));
             } else {
               stars = 3;
-              score = Math.max(75, Math.min(84, Math.round(75 + (conf / 0.75) * 9)));
+              score = Math.max(75, Math.min(84, Math.round(75 + (conf / 0.85) * 9)));
             }
           } else {
             stars = 3;
-            score = hasValidConf ? Math.max(75, Math.min(83, Math.round(75 + conf * 8))) : 79;
+            score = hasValidConf ? Math.max(75, Math.min(82, Math.round(75 + conf * 7))) : 78;
           }
         } else if (idx === 1) {
           stars = 3;
-          score = hasValidConf ? Math.max(75, Math.min(84, Math.round(75 + conf * 9))) : 80;
+          score = hasValidConf ? Math.max(75, Math.min(82, Math.round(75 + conf * 7))) : 78;
         } else if (idx === 2) {
           stars = 2;
           score = hasValidConf ? Math.max(65, Math.min(74, Math.round(65 + conf * 9))) : 70;
@@ -3177,23 +3904,248 @@
 
         if (!bestMatch || score > bestMatch.score || (score === bestMatch.score && stars > bestMatch.stars)) {
           bestMatch = {
+            engine: 'browser_stt',
             passed: stars >= 3,
             matched: true,
             stars,
             score,
             heard: rawAlt.trim(),
+            rawHeard: rawAlt.trim(),
             ratio,
-            rank: idx + 1
+            rank: idx + 1,
+            note,
+            deductions: [],
+            weakChunks: []
           };
         }
       });
 
       if (bestMatch) return bestMatch;
-      return { passed: false, matched: false, stars: 0, score: 0, heard: firstHeard };
+      return {
+        engine: 'browser_stt',
+        passed: false,
+        matched: false,
+        stars: 0,
+        score: 0,
+        heard: firstHeard,
+        rawHeard: firstHeard,
+        deductions: [],
+        weakChunks: []
+      };
+    }
+
+    // 抽象化評分介面 1：瀏覽器基礎語音辨識
+    async function evaluateWithBrowserSTT({ alternatives, mode, targetWord, targetText }) {
+      return mode === 'sentence'
+        ? evaluateSpokenSentence(alternatives, targetText, targetWord)
+        : evaluateSpokenWord(alternatives, targetWord);
+    }
+
+    // 抽象化評分介面 2：Gemini 16kHz WAV 真人耳 AI 老師評分（嚴格防放水先盲聽抓錯再扣分）
+    async function evaluateWithGeminiAudio({ wavBase64, mode, targetWord, targetText, kk = '', syllables = '', chunks = [] }) {
+      const apiKey = getSavedGeminiApiKey();
+      if (!apiKey) {
+        throw new Error('NO_API_KEY');
+      }
+      const quota = getAiSpeechDailyQuota();
+      if (quota.remaining <= 0) {
+        const qErr = new Error('QUOTA_EXCEEDED');
+        qErr.code = 'QUOTA_EXCEEDED';
+        throw qErr;
+      }
+
+      const model = state.aiSpeechSettings.model || 'gemini-3.1-flash-lite';
+      const chunkLettersList = Array.isArray(chunks)
+        ? chunks.filter(c => c && c.type !== 'silent' && c.letters).map(c => c.letters)
+        : [];
+      const isSentence = mode === 'sentence';
+      const isMultiSyllable = !isSentence && String(syllables || '').includes('・');
+
+      const systemInstruction = `你是嚴謹但親切的台灣國小美式英語發音老師，正在聽學童的真實錄音（16kHz WAV）。
+請務必遵守「先盲聽轉寫抓錯 → 扣分制算分」，絕不可為了討好學生而放水給高分：
+1. rawHeard：先忠實描述你實際聽到的聲音與腔調（包含多唸的字、漏音、雜音、中文、或台式加尾音如 cat-uh）。
+2. matched：是否正確唸出目標（無多字、無漏字、無唸錯字才為 true）。若目標是單字 "cream" 但聽到 "ice cream"，matched 必為 false！
+3. deductions：從 100 分起算的具體扣分項目清單（例如 ["多唸了 ice (-50)", "尾音 m 未閉嘴 (-15)", "重音位置偏平 (-10)"]；若發音自然標準無扣分則回傳空陣列 []）。
+4. score：0～100 整數，必須由 100 分扣除 deductions 算出。
+   - 若多唸了目標以外的字，matched 必為 false 且 score 上限 45 分。
+   - 若只有雜音、空白、咳嗽或中文，matched 為 false 且 score 直接給 0 分。
+5. stars：嚴格對應分數級距：90～100=5、80～89=4、70～79=3、60～69=2、40～59=1、<40=0。
+6. intonationNote：繁體中文語調／重音回饋：
+   - 單音節單字：檢視尾音收尾與自然降調。
+   - 多音節單字：檢視 KK 重音記號 ˈ 音節的高低起伏與輕重對比。
+   - 英文例句：檢視整句語調起伏、連音與流暢度。
+7. coachTip：台灣國小老師口吻的 1～2 句具體修正口訣，特別檢查台灣學生 5 大雷區：字尾亂加母音、吞尾音、多音節平調、長短母音不分、r/l/v/f/th 混音。
+8. weakChunks：需要加強的字母積木清單，只能從本次提供的 chunks.letters 裡面挑選（例句題或無需加強則回傳空陣列 []）。`;
+
+      const userPrompt = isSentence
+        ? `評測題型：英文短例句跟讀\n目標句子：${targetText}\n關鍵單字：${targetWord}（KK：${kk || '無'}）\n可選 weakChunks：${JSON.stringify(chunkLettersList)}\n請先仔細聆聽附檔音訊，嚴格依欄位順序輸出 JSON。`
+        : `評測題型：${isMultiSyllable ? '多音節英文單字' : '單音節英文單字'}\n目標單字：${targetWord}\n標準 KK 音標：${kk || '無'}\n音節切分：${syllables || targetWord}\n可選 weakChunks（請嚴格只從這些字串挑選）：${JSON.stringify(chunkLettersList)}\n請先仔細聆聽附檔音訊，嚴格依欄位順序輸出 JSON。`;
+
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const payload = {
+        contents: [
+          {
+            parts: [
+              { text: userPrompt },
+              {
+                inlineData: {
+                  mimeType: 'audio/wav',
+                  data: wavBase64
+                }
+              }
+            ]
+          }
+        ],
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            propertyOrdering: [
+              'rawHeard',
+              'matched',
+              'deductions',
+              'score',
+              'stars',
+              'intonationNote',
+              'coachTip',
+              'weakChunks'
+            ],
+            properties: {
+              rawHeard: { type: 'STRING' },
+              matched: { type: 'BOOLEAN' },
+              deductions: { type: 'ARRAY', items: { type: 'STRING' } },
+              score: { type: 'INTEGER' },
+              stars: { type: 'INTEGER' },
+              intonationNote: { type: 'STRING' },
+              coachTip: { type: 'STRING' },
+              weakChunks: { type: 'ARRAY', items: { type: 'STRING' } }
+            },
+            required: [
+              'rawHeard',
+              'matched',
+              'deductions',
+              'score',
+              'stars',
+              'intonationNote',
+              'coachTip',
+              'weakChunks'
+            ]
+          }
+        }
+      };
+
+      incrementAiSpeechDailyQuota();
+      updateSpeechEngineUI();
+
+      const response = await fetchWithBackoff(
+        apiUrl,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        },
+        1
+      );
+      const body = await response.json();
+      const rawText = body?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        throw new Error('AI 老師暫時沒有回傳評分結果，請再試一次。');
+      }
+
+      const parsed = JSON.parse(extractJsonPayload(rawText));
+      const matched = Boolean(parsed.matched);
+      let score = Math.max(0, Math.min(100, Math.round(Number(parsed.score) || 0)));
+      if (!matched && score > 45) {
+        score = 45;
+      }
+      const stars = scoreToAiStars(score);
+      const validChunkMap = new Map(chunkLettersList.map(l => [l.toLowerCase(), l]));
+      const weakChunks = Array.isArray(parsed.weakChunks)
+        ? [...new Set(
+            parsed.weakChunks
+              .map(c => validChunkMap.get(String(c || '').trim().toLowerCase()))
+              .filter(Boolean)
+          )]
+        : [];
+      const deductions = Array.isArray(parsed.deductions)
+        ? parsed.deductions.map(d => String(d || '').trim()).filter(Boolean)
+        : [];
+      const rawHeard = String(parsed.rawHeard || '').trim();
+
+      return {
+        engine: 'gemini_audio',
+        model,
+        rawHeard,
+        heard: rawHeard,
+        matched,
+        passed: stars >= 3,
+        deductions,
+        score,
+        stars,
+        intonationNote: String(parsed.intonationNote || '').trim(),
+        coachTip: String(parsed.coachTip || '').trim(),
+        weakChunks
+      };
+    }
+
+    // 預留未來方案 3 雙腦整合介面：async function evaluateWithAzureSpeech({ wavBlob, mode, targetText }) { ... }
+
+    function hasAiTeacherKey() {
+      return Boolean(getSavedGeminiApiKey());
+    }
+
+    function updateSpeechEngineUI() {
+      const hasKey = hasAiTeacherKey();
+      const quota = getAiSpeechDailyQuota();
+      const badgeEl = document.getElementById('speechEngineBadge');
+      const quotaEl = document.getElementById('speechQuotaBadge');
+      const toggleBtn = document.getElementById('toggleAiAutoModeBtn');
+      const setupBtn = document.getElementById('openAiTeacherSetupBtn');
+      const modalQuotaEl = document.getElementById('modalAiQuotaText');
+      const modelSel = document.getElementById('geminiSpeechModelSelect');
+      const autoSel = document.getElementById('aiAutoModeSelect');
+
+      if (modelSel) modelSel.value = state.aiSpeechSettings.model || 'gemini-3.1-flash-lite';
+      if (autoSel) autoSel.value = state.aiSpeechSettings.autoScore ? 'auto' : 'manual';
+      if (modalQuotaEl) {
+        modalQuotaEl.textContent = `今日 AI 評分已用：${quota.used} / ${quota.limit} 次（剩餘 ${quota.remaining} 次）`;
+      }
+
+      if (!badgeEl) return;
+      if (hasKey) {
+        badgeEl.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 font-black';
+        badgeEl.textContent = '🤖 AI 真人耳老師模式';
+        if (quotaEl) {
+          quotaEl.classList.remove('hidden');
+          quotaEl.textContent = `今日剩餘 ${quota.remaining}/${quota.limit} 次`;
+          quotaEl.className = quota.remaining > 0 ? 'text-xs font-bold text-indigo-700' : 'text-xs font-black text-rose-600';
+        }
+        if (toggleBtn) {
+          toggleBtn.classList.remove('hidden');
+          toggleBtn.textContent = state.aiSpeechSettings.autoScore
+            ? '🤖 AI 老師自動評分'
+            : '🎧 先自己聽對比，點按鈕再評';
+        }
+        if (setupBtn) {
+          setupBtn.textContent = '⚙️ AI 設定';
+          setupBtn.className = 'px-2.5 py-1 rounded-xl bg-slate-200/80 hover:bg-slate-300/80 text-slate-700 font-bold text-xs transition-colors';
+        }
+      } else {
+        badgeEl.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 font-black';
+        badgeEl.textContent = '🎙️ 基礎辨識模式（含免費錄音回放）';
+        if (quotaEl) quotaEl.classList.add('hidden');
+        if (toggleBtn) toggleBtn.classList.add('hidden');
+        if (setupBtn) {
+          setupBtn.textContent = '🔑 啟用 AI 老師';
+          setupBtn.className = 'px-2.5 py-1 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-xs transition-colors';
+        }
+      }
     }
 
     function setMicButtonUI(mode, phase) {
-      // phase: 'idle' | 'starting' | 'listening'
+      // phase: 'idle' | 'starting' | 'listening' | 'analyzing'
       const wordBtn = document.getElementById('practiceSpeakBtn');
       const wordIcon = document.getElementById('practiceSpeakIcon');
       const wordLabel = document.getElementById('practiceSpeakLabel');
@@ -3203,13 +4155,13 @@
 
       // 先將兩顆麥克風按鈕重置為待命外觀
       if (wordBtn && wordIcon && wordLabel) {
-        wordBtn.classList.remove('recording-pulse', 'from-red-500', 'to-rose-600', 'from-amber-400', 'to-amber-500');
+        wordBtn.classList.remove('recording-pulse', 'from-red-500', 'to-rose-600', 'from-amber-400', 'to-amber-500', 'from-indigo-500', 'to-purple-600');
         wordBtn.classList.add('from-rose-400', 'to-pink-600');
         wordIcon.textContent = '🎙️';
         wordLabel.textContent = '按住唸單字';
       }
       if (sentBtn && sentIcon && sentLabel) {
-        sentBtn.classList.remove('recording-pulse', 'from-red-500', 'to-rose-600', 'from-amber-400', 'to-amber-500');
+        sentBtn.classList.remove('recording-pulse', 'from-red-500', 'to-rose-600', 'from-amber-400', 'to-amber-500', 'from-indigo-500', 'to-purple-600');
         sentBtn.classList.add('from-rose-400', 'to-pink-600');
         sentIcon.textContent = '🎙️';
         sentLabel.textContent = '唸例句';
@@ -3227,10 +4179,82 @@
         btn.classList.add('from-amber-400', 'to-amber-500');
         icon.textContent = '⏳';
         label.textContent = '開啟麥克風...';
+      } else if (phase === 'analyzing') {
+        btn.classList.add('from-indigo-500', 'to-purple-600');
+        icon.textContent = '🤖';
+        label.textContent = 'AI 老師聽音中...';
       } else {
         btn.classList.add('recording-pulse', 'from-red-500', 'to-rose-600');
         icon.textContent = '🔴';
-        label.textContent = mode === 'sentence' ? '正在聽例句...' : '正在聽你唸...';
+        label.textContent = mode === 'sentence' ? '正在錄例句...' : '正在錄音中...';
+      }
+    }
+
+    function buildReplayControlsHtml(mode, targetText, includeManualAiBtn = false) {
+      const hasWav = Boolean(latestUserRecording && latestUserRecording.wavUrl && latestUserRecording.mode === mode);
+      const prefix = mode === 'sentence' ? 'sentence' : 'word';
+      const quota = getAiSpeechDailyQuota();
+      const canAskAi = includeManualAiBtn && hasWav && hasAiTeacherKey();
+
+      if (!hasWav) {
+        // 若裝置（例如 iOS Safari 無 Key 模式）無法同時啟動語音辨識與 WAV 錄音，提供一鍵「免費錄音自我對比」按鈕
+        return `
+          <div class="pt-1 flex flex-wrap items-center justify-center gap-2">
+            <button id="${prefix}RecordCompareOnlyBtn" type="button" class="px-3.5 py-2 rounded-2xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 border border-indigo-300 font-black text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors">
+              <span>🎧</span>
+              <span>免費錄音對比原音</span>
+            </button>
+          </div>
+        `;
+      }
+
+      const aiBtnHtml = canAskAi
+        ? `<button id="${prefix}AskAiScoreBtn" type="button" class="btn-3d px-4 py-2 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white font-black text-xs sm:text-sm border-b-4 border-indigo-700 inline-flex items-center gap-1.5">
+            <span>🤖</span>
+            <span>請 AI 老師評分（剩 ${quota.remaining}/${quota.limit}）</span>
+          </button>`
+        : '';
+
+      return `
+        <div class="pt-1.5 flex flex-wrap items-center justify-center gap-2">
+          <button id="${prefix}PlayMineBtn" type="button" class="px-3.5 py-2 rounded-2xl bg-white hover:bg-sky-50 text-sky-700 border-2 border-sky-300 font-black text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm transition-colors">
+            <span>▶</span>
+            <span>聽我剛才唸的</span>
+          </button>
+          <button id="${prefix}CompareBtn" type="button" class="px-3.5 py-2 rounded-2xl bg-purple-100 hover:bg-purple-200 text-purple-800 border-2 border-purple-300 font-black text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm transition-colors">
+            <span>🔁</span>
+            <span>標準音 ➔ 我的聲音</span>
+          </button>
+          ${aiBtnHtml}
+        </div>
+      `;
+    }
+
+    function bindReplayControlButtons(mode, targetText, targetWord) {
+      const prefix = mode === 'sentence' ? 'sentence' : 'word';
+      const playMineBtn = document.getElementById(`${prefix}PlayMineBtn`);
+      if (playMineBtn) {
+        playMineBtn.addEventListener('click', function () {
+          playUserRecording(this);
+        });
+      }
+      const compareBtn = document.getElementById(`${prefix}CompareBtn`);
+      if (compareBtn) {
+        compareBtn.addEventListener('click', function () {
+          playCompareStandardThenMine(targetText, this);
+        });
+      }
+      const recCompareBtn = document.getElementById(`${prefix}RecordCompareOnlyBtn`);
+      if (recCompareBtn) {
+        recCompareBtn.addEventListener('click', () => {
+          startCompareOnlyWavPractice(mode);
+        });
+      }
+      const askAiBtn = document.getElementById(`${prefix}AskAiScoreBtn`);
+      if (askAiBtn) {
+        askAiBtn.addEventListener('click', () => {
+          triggerGeminiEvaluationFromLatestRecording(mode, targetText, targetWord);
+        });
       }
     }
 
@@ -3246,10 +4270,12 @@
       }
 
       box.classList.remove('hidden');
-      const targetText = escapeHtml(options.targetText || options.targetWord || '');
-      const heard = escapeHtml(options.heard || '');
+      const rawTargetText = options.targetText || options.targetWord || '';
+      const targetText = escapeHtml(rawTargetText);
+      const heard = escapeHtml(options.heard || options.rawHeard || '');
       const isSentence = mode === 'sentence';
-      const outerMargin = isSentence ? 'rounded-2xl p-3.5 sm:p-4' : 'mt-5 rounded-3xl p-4 sm:p-5';
+      const outerMargin = isSentence ? 'rounded-2xl p-3.5 sm:p-4' : 'mt-4 rounded-3xl p-4 sm:p-5';
+      const meterId = isSentence ? 'sentenceMicVolumeBarFill' : 'micVolumeBarFill';
 
       if (kind === 'starting') {
         box.className = `${outerMargin} bg-amber-50 border-2 border-amber-300 text-center transition-all`;
@@ -3259,11 +4285,26 @@
           </div>
         `;
       } else if (kind === 'listening') {
-        const subHint = options.tapMode
-          ? (isSentence ? '整句唸完會自動辨識，或再點一下結束' : '說完單字會自動辨識，或再點一次按鈕結束')
-          : '大聲唸出來，放開按鈕即可辨識（短按一下也能自動收音喔！）';
+        const subHint = options.isWavMode
+          ? (options.tapMode
+            ? `唸完停頓約 0.9 秒會自動結束（上限 ${isSentence ? '12' : '6'} 秒），或再點一下停止`
+            : '大聲唸出來，放開按鈕即可結束（短按也會在唸完安靜後自動停止喔！）')
+          : (options.tapMode
+            ? (isSentence ? '整句唸完會自動辨識，或再點一下結束' : '說完單字會自動辨識，或再點一次按鈕結束')
+            : '大聲唸出來，放開按鈕即可辨識（短按一下也能自動收音喔！）');
         const interimHtml = heard
           ? `<div class="mt-2 inline-block px-3 py-1 rounded-xl bg-white/90 border border-rose-200 text-rose-700 font-bold text-sm sm:text-base">正在聽：${heard}...</div>`
+          : '';
+        const meterHtml = options.showMeter
+          ? `<div class="mt-2.5 max-w-xs mx-auto">
+              <div class="flex items-center justify-between text-[11px] font-bold text-rose-500 mb-1">
+                <span>🔊 麥克風收音量</span>
+                <span>${options.isCompareOnly ? '🎧 原音對比錄音' : '16kHz WAV'}</span>
+              </div>
+              <div class="w-full h-3 rounded-full bg-rose-200/80 overflow-hidden p-0.5">
+                <div id="${meterId}" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-75" style="width: 8%"></div>
+              </div>
+            </div>`
           : '';
         box.className = `${outerMargin} bg-rose-50 border-2 border-rose-300 text-center transition-all`;
         box.innerHTML = `
@@ -3272,33 +4313,78 @@
             <span>🎙️ 請唸出「${targetText}」！</span>
           </div>
           <p class="mt-1 text-xs sm:text-sm font-bold text-rose-500">${subHint}</p>
+          ${meterHtml}
           ${interimHtml}
         `;
+      } else if (kind === 'analyzing') {
+        box.className = `${outerMargin} bg-indigo-50 border-2 border-indigo-300 text-center space-y-2 transition-all`;
+        box.innerHTML = `
+          <div class="text-base sm:text-xl font-black text-indigo-700 animate-pulse">
+            🤖 AI 老師正在仔細聆聽你的發音與語調...
+          </div>
+          <p class="text-xs sm:text-sm font-bold text-indigo-500">已轉成 16kHz 標準音檔分析中，請稍候 1～3 秒</p>
+        `;
+      } else if (kind === 'preview_wav') {
+        box.className = `${outerMargin} bg-indigo-50/90 border-2 border-indigo-300 text-center space-y-2.5 transition-all`;
+        box.innerHTML = `
+          <div class="text-base sm:text-xl font-black text-indigo-800">
+            🎧 錄音完成！先聽聽看自己的發音對比吧
+          </div>
+          <p class="text-xs sm:text-sm font-bold text-slate-600">
+            目標：「<span class="text-slate-900 font-black">${targetText}</span>」
+            ${options.durationSec ? `（有效語音 ${options.durationSec.toFixed(1)} 秒）` : ''}
+          </p>
+          ${buildReplayControlsHtml(mode, rawTargetText, true)}
+        `;
+        bindReplayControlButtons(mode, rawTargetText, options.targetWord || rawTargetText);
       } else if (kind === 'scored') {
         const stars = Math.max(1, Math.min(5, Number(options.stars) || 1));
-        const score = Math.max(60, Math.min(100, Number(options.score) || 60));
-        const tier = getSpeechTierInfo(stars);
+        const score = Math.max(40, Math.min(100, Number(options.score) || 40));
+        const engine = options.engine || 'browser_stt';
+        const isAi = engine === 'gemini_audio';
+        const tier = getSpeechTierInfo(stars, engine);
         const replayId = isSentence ? 'sentenceReplayStandardBtn' : 'speechReplayStandardBtn';
+
+        const enginePillHtml = isAi
+          ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-300 font-black text-xs">🤖 AI 真人耳老師評分</span>'
+          : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 font-bold text-xs">🎙️ 基礎辨識模式</span>';
         const newBestHtml = options.isNewBest && !isSentence
           ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 font-black text-xs sm:text-sm shadow-sm">🎉 刷新最高紀錄！</span>'
           : '';
         const passNoteHtml = !isSentence && stars >= 3
-          ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 font-black text-xs sm:text-sm">✅ 口說已過關（滿 3 星）</span>`
+          ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 font-black text-xs sm:text-sm">✅ 口說已過關（滿 3 星）</span>'
           : '';
+        const heardLabel = isAi ? '👂 AI 老師實際聽到' : '系統聽到';
         const heardHtml = heard
-          ? `<p class="text-xs sm:text-base font-bold text-slate-600">系統聽到：「<span class="text-slate-800 font-black">${heard}</span>」${!isSentence ? `（目標：<span class="text-slate-800">${targetText}</span>）` : ''}</p>`
+          ? `<p class="text-xs sm:text-sm font-bold text-slate-600">${heardLabel}：「<span class="text-slate-800 font-black">${heard}</span>」${!isSentence ? `（目標：<span class="text-slate-800">${targetText}</span>）` : ''}</p>`
           : '';
-        const replayBtnHtml = stars < 3
-          ? `<div class="pt-1">
-              <button id="${replayId}" type="button" class="btn-3d px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-sm sm:text-base border-b-4 border-amber-600 inline-flex items-center gap-1.5">
-                <span>🔊</span>
-                <span>先聽一次標準音</span>
-              </button>
+        const noteHtml = options.note
+          ? `<p class="text-xs font-bold text-sky-700 bg-sky-100/80 border border-sky-200 rounded-xl px-3 py-1.5 inline-block">💡 ${escapeHtml(options.note)}</p>`
+          : '';
+        const deductionsHtml = Array.isArray(options.deductions) && options.deductions.length > 0
+          ? `<div class="flex flex-wrap items-center justify-center gap-1.5 pt-0.5">
+              ${options.deductions.map(d => `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200">⚠️ ${escapeHtml(d)}</span>`).join('')}
             </div>`
+          : '';
+        const aiCoachHtml = isAi
+          ? `<div class="text-left rounded-2xl bg-white/90 border border-indigo-200 p-3 space-y-1.5 text-xs sm:text-sm max-w-xl mx-auto">
+              ${options.intonationNote ? `<div class="font-bold text-indigo-800">🎵 語調與重音：<span class="font-medium text-slate-700">${escapeHtml(options.intonationNote)}</span></div>` : ''}
+              ${options.coachTip ? `<div class="font-bold text-emerald-800">👩‍🏫 老師口訣：<span class="font-medium text-slate-700">${escapeHtml(options.coachTip)}</span></div>` : ''}
+              ${Array.isArray(options.weakChunks) && options.weakChunks.length > 0
+                ? `<div class="font-bold text-orange-700">💡 建議加強積木：${options.weakChunks.map(c => `<span class="inline-block px-2 py-0.5 mx-0.5 rounded-lg bg-orange-100 border border-orange-300 font-black">${escapeHtml(c)}</span>`).join('')}（已在下方積木標記）</div>`
+                : ''}
+            </div>`
+          : '';
+        const stdBtnHtml = stars < 3
+          ? `<button id="${replayId}" type="button" class="btn-3d px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-xs sm:text-sm border-b-4 border-amber-600 inline-flex items-center gap-1.5">
+              <span>🔊</span>
+              <span>先聽一次標準音</span>
+            </button>`
           : '';
 
         box.className = `${outerMargin} ${tier.boxCls} text-center space-y-2 ${stars >= 3 ? 'animate-celebrate' : ''}`;
         box.innerHTML = `
+          <div class="flex flex-wrap items-center justify-center gap-1.5">${enginePillHtml}${newBestHtml}${passNoteHtml}</div>
           <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
             <div class="inline-flex items-center gap-0.5" aria-label="${stars} 顆星">
               ${renderStarsRowHtml(stars, isSentence ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl')}
@@ -3308,28 +4394,50 @@
             </span>
           </div>
           <div class="text-lg sm:text-2xl font-black ${tier.titleCls}">${tier.title}</div>
-          ${(newBestHtml || passNoteHtml) ? `<div class="flex flex-wrap items-center justify-center gap-1.5">${newBestHtml}${passNoteHtml}</div>` : ''}
           ${heardHtml}
-          ${replayBtnHtml}
+          ${noteHtml}
+          ${deductionsHtml}
+          ${aiCoachHtml}
+          ${buildReplayControlsHtml(mode, rawTargetText, false)}
+          ${stdBtnHtml ? `<div class="pt-1">${stdBtnHtml}</div>` : ''}
         `;
+        bindReplayControlButtons(mode, rawTargetText, options.targetWord || rawTargetText);
         if (stars < 3) {
           const replayBtn = document.getElementById(replayId);
           if (replayBtn) {
             replayBtn.addEventListener('click', function () {
-              speakEnglish(options.targetText || options.targetWord || '', this);
+              speakEnglish(rawTargetText, this);
             });
           }
         }
       } else if (kind === 'retry') {
-        const tier = getSpeechTierInfo(0);
+        const isAi = options.engine === 'gemini_audio';
+        const tier = getSpeechTierInfo(0, options.engine || 'browser_stt');
+        const retryTitle = options.extraWordDetected
+          ? `😅 多唸了其他字喔！請只唸「${targetText}」`
+          : tier.title;
         const heardLine = heard
-          ? `<p class="text-xs sm:text-base font-bold text-slate-600">系統剛剛聽到：「<span class="text-amber-700">${heard}</span>」（目標：<span class="text-slate-800">${targetText}</span>）</p>`
-          : `<p class="text-xs sm:text-base font-bold text-slate-600">再靠近麥克風、慢一點清楚唸出「<span class="text-slate-800">${targetText}</span>」喔！</p>`;
+          ? `<p class="text-xs sm:text-sm font-bold text-slate-600">${isAi ? '👂 AI 老師實際聽到' : '系統剛剛聽到'}：「<span class="text-amber-700 font-black">${heard}</span>」（目標：<span class="text-slate-800">${targetText}</span>）</p>`
+          : `<p class="text-xs sm:text-sm font-bold text-slate-600">再靠近麥克風、慢一點清楚唸出「<span class="text-slate-800">${targetText}</span>」喔！</p>`;
+        const deductionsHtml = Array.isArray(options.deductions) && options.deductions.length > 0
+          ? `<div class="flex flex-wrap items-center justify-center gap-1.5">
+              ${options.deductions.map(d => `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200">⚠️ ${escapeHtml(d)}</span>`).join('')}
+            </div>`
+          : '';
+        const aiCoachHtml = isAi && (options.coachTip || options.intonationNote)
+          ? `<div class="text-left rounded-2xl bg-white/90 border border-amber-200 p-3 space-y-1 text-xs sm:text-sm max-w-xl mx-auto">
+              ${options.intonationNote ? `<div class="font-bold text-indigo-800">🎵 語調觀察：<span class="font-medium text-slate-700">${escapeHtml(options.intonationNote)}</span></div>` : ''}
+              ${options.coachTip ? `<div class="font-bold text-emerald-800">👩‍🏫 老師口訣：<span class="font-medium text-slate-700">${escapeHtml(options.coachTip)}</span></div>` : ''}
+            </div>`
+          : '';
         const replayId = isSentence ? 'sentenceReplayStandardBtn' : 'speechReplayStandardBtn';
         box.className = `${outerMargin} ${tier.boxCls} text-center space-y-2.5`;
         box.innerHTML = `
-          <div class="text-lg sm:text-2xl font-black ${tier.titleCls}">${tier.title}</div>
+          <div class="text-lg sm:text-2xl font-black ${tier.titleCls}">${retryTitle}</div>
           ${heardLine}
+          ${deductionsHtml}
+          ${aiCoachHtml}
+          ${buildReplayControlsHtml(mode, rawTargetText, false)}
           <div>
             <button id="${replayId}" type="button" class="btn-3d px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-sm sm:text-base border-b-4 border-amber-600 inline-flex items-center gap-1.5">
               <span>🔊</span>
@@ -3337,14 +4445,15 @@
             </button>
           </div>
         `;
+        bindReplayControlButtons(mode, rawTargetText, options.targetWord || rawTargetText);
         const replayBtn = document.getElementById(replayId);
         if (replayBtn) {
           replayBtn.addEventListener('click', function () {
-            speakEnglish(options.targetText || options.targetWord || '', this);
+            speakEnglish(rawTargetText, this);
           });
         }
       } else if (kind === 'error') {
-        box.className = `${outerMargin} bg-slate-100 border-2 border-slate-300 text-center`;
+        box.className = `${outerMargin} bg-slate-100 border-2 border-slate-300 text-center space-y-2`;
         box.innerHTML = `<p class="text-xs sm:text-base font-bold text-slate-700 leading-relaxed">${escapeHtml(options.message || '無法啟動語音辨識，請再試一次。')}</p>`;
       }
     }
@@ -3355,6 +4464,17 @@
       speechRecState.releaseTimer = null;
       speechRecState.audioStartFallbackTimer = null;
       speechRecState.isPointerHolding = false;
+
+      if (wavRecState.isRecording) {
+        if (abort) {
+          stopWavRecording(true);
+        } else if (wavRecState.purpose !== 'parallel_stt') {
+          speechRecState.isListening = false;
+          speechRecState.audioStarted = false;
+          setMicButtonUI(speechRecState.mode, 'idle');
+          stopWavRecording(false);
+        }
+      }
 
       if (speechRecState.recognition) {
         const rec = speechRecState.recognition;
@@ -3375,7 +4495,7 @@
         } catch (err) {
           // 忽略重複停止時的例外
         }
-      } else {
+      } else if (!wavRecState.isRecording) {
         speechRecState.isListening = false;
         speechRecState.audioStarted = false;
         setMicButtonUI(speechRecState.mode, 'idle');
@@ -3384,14 +4504,19 @@
 
     function resetSpeechFeedback() {
       stopSpeechPractice(true);
+      clearLatestUserRecording();
+      state.speechWeakChunks = [];
       renderSpeechFeedback('hidden', { mode: 'word' });
       renderSpeechFeedback('hidden', { mode: 'sentence' });
     }
 
-    function handleSpeechEvaluation(alternatives, mode, targetText, targetWord) {
-      const result = mode === 'sentence'
-        ? evaluateSpokenSentence(alternatives, targetText, targetWord)
-        : evaluateSpokenWord(alternatives, targetWord);
+    function applyEvaluatedSpeechResult(result, mode, targetText, targetWord) {
+      // 更新需加強積木提醒（僅單字模式）
+      if (mode === 'word') {
+        state.speechWeakChunks = Array.isArray(result.weakChunks)
+          ? result.weakChunks.map(c => String(c).toLowerCase())
+          : [];
+      }
 
       if (result.stars >= 1) {
         if (result.stars >= 3) {
@@ -3427,25 +4552,189 @@
           targetText,
           targetWord,
           heard: result.heard,
+          rawHeard: result.rawHeard,
           stars: result.stars,
           score: result.score,
+          engine: result.engine,
+          deductions: result.deductions,
+          intonationNote: result.intonationNote,
+          coachTip: result.coachTip,
+          weakChunks: result.weakChunks,
+          note: result.note,
           isNewBest
         });
       } else {
+        if (mode === 'word') renderLearnMode();
         playSfx('pop');
-        renderSpeechFeedback('retry', { mode, targetText, targetWord, heard: result.heard });
+        renderSpeechFeedback('retry', {
+          mode,
+          targetText,
+          targetWord,
+          heard: result.heard,
+          rawHeard: result.rawHeard,
+          engine: result.engine,
+          extraWordDetected: result.extraWordDetected,
+          deductions: result.deductions,
+          intonationNote: result.intonationNote,
+          coachTip: result.coachTip
+        });
+      }
+    }
+
+    async function handleSpeechEvaluation(alternatives, mode, targetText, targetWord) {
+      // 若基礎模式有同步錄下 WAV，先收尾保存以提供免費回放對比
+      if (wavRecState.isRecording && wavRecState.purpose === 'parallel_stt') {
+        try {
+          const wavRes = await stopWavRecording(false);
+          if (wavRes && wavRes.valid) {
+            setLatestUserRecording({
+              mode,
+              targetWord,
+              targetText,
+              wavBlob: wavRes.wavBlob,
+              wavUrl: wavRes.wavUrl,
+              wavBase64: wavRes.wavBase64,
+              durationSec: wavRes.durationSec
+            });
+          }
+        } catch (err) {}
+      }
+
+      const result = await evaluateWithBrowserSTT({ alternatives, mode, targetWord, targetText });
+      applyEvaluatedSpeechResult(result, mode, targetText, targetWord);
+    }
+
+    async function triggerGeminiEvaluationFromLatestRecording(mode, targetText, targetWord) {
+      if (!latestUserRecording || !latestUserRecording.wavBase64) {
+        showToast('請先錄音再請 AI 老師評分喔！', 'info');
+        return;
+      }
+      const quota = getAiSpeechDailyQuota();
+      if (quota.remaining <= 0) {
+        showToast(`今日 AI 評分已達上限（${quota.limit} 次），可至「新增／管理單字 → 進階設定」重設今日次數，或先使用免費原音對比！`, 'error');
+        return;
+      }
+
+      const currentWordObj = state.words[state.learnIndex] || {};
+      setMicButtonUI(mode, 'analyzing');
+      renderSpeechFeedback('analyzing', { mode, targetText, targetWord });
+
+      try {
+        const result = await evaluateWithGeminiAudio({
+          wavBase64: latestUserRecording.wavBase64,
+          mode,
+          targetWord,
+          targetText,
+          kk: currentWordObj.kk || '',
+          syllables: currentWordObj.syllables || targetWord,
+          chunks: currentWordObj.chunks || []
+        });
+        setMicButtonUI(mode, 'idle');
+        applyEvaluatedSpeechResult(result, mode, targetText, targetWord);
+      } catch (err) {
+        setMicButtonUI(mode, 'idle');
+        if (err && err.code === 'QUOTA_EXCEEDED') {
+          renderSpeechFeedback('preview_wav', {
+            mode,
+            targetText,
+            targetWord,
+            durationSec: latestUserRecording.durationSec
+          });
+          showToast('今日 AI 評分次數已用完，可先聽免費對比回放或在設定重設次數！', 'error');
+          return;
+        }
+        renderSpeechFeedback('preview_wav', {
+          mode,
+          targetText,
+          targetWord,
+          durationSec: latestUserRecording.durationSec
+        });
+        showToast(`AI 老師連線失敗（${err.message || '請確認 API Key 與網路'}），你仍可先聽原音對比！`, 'error');
+      }
+    }
+
+    async function startCompareOnlyWavPractice(mode = 'word') {
+      const currentWordObj = state.words[state.learnIndex];
+      if (!currentWordObj || !currentWordObj.word) return;
+      const targetWord = currentWordObj.word.trim();
+      const targetText = mode === 'sentence'
+        ? (currentWordObj.sentence || `This is ${targetWord}.`).trim()
+        : targetWord;
+
+      stopPhonemeAudio();
+      cancelEnglishSpeech();
+      stopUserReplayAudio();
+      stopSpeechPractice(true);
+      renderSpeechFeedback('hidden', { mode: mode === 'sentence' ? 'word' : 'sentence' });
+
+      speechRecState.mode = mode;
+      speechRecState.isListening = true;
+      speechRecState.audioStarted = false;
+      speechRecState.isPointerHolding = false;
+      speechRecState.targetText = targetText;
+      speechRecState.targetWord = targetWord;
+
+      setMicButtonUI(mode, 'starting');
+      renderSpeechFeedback('starting', { mode, targetText });
+
+      try {
+        await startWavRecording({
+          mode,
+          purpose: 'compare_only',
+          targetText,
+          onReady: () => {
+            speechRecState.audioStarted = true;
+            speechRecState.audioStartedAt = Date.now();
+            setMicButtonUI(mode, 'listening');
+            renderSpeechFeedback('listening', {
+              mode,
+              targetText,
+              tapMode: true,
+              isWavMode: true,
+              isCompareOnly: true,
+              showMeter: true
+            });
+          },
+          onFinished: wavRes => {
+            speechRecState.isListening = false;
+            speechRecState.audioStarted = false;
+            setMicButtonUI(mode, 'idle');
+            if (!wavRes || !wavRes.valid) {
+              renderSpeechFeedback('error', {
+                mode,
+                message: '🤫 沒聽到聲音，再大聲一點喔！（有效語音需滿 0.3 秒）'
+              });
+              return;
+            }
+            setLatestUserRecording({
+              mode,
+              targetWord,
+              targetText,
+              wavBlob: wavRes.wavBlob,
+              wavUrl: wavRes.wavUrl,
+              wavBase64: wavRes.wavBase64,
+              durationSec: wavRes.durationSec
+            });
+            renderSpeechFeedback('preview_wav', {
+              mode,
+              targetText,
+              targetWord,
+              durationSec: wavRes.durationSec
+            });
+          }
+        });
+      } catch (err) {
+        speechRecState.isListening = false;
+        speechRecState.audioStarted = false;
+        setMicButtonUI(mode, 'idle');
+        renderSpeechFeedback('error', {
+          mode,
+          message: '🔒 無法開啟麥克風錄音！請允許麥克風權限（若從 LINE 點開，請改用 Safari 或 Chrome 開啟喔！）。'
+        });
       }
     }
 
     function startSpeechPractice(mode = 'word', isHolding = false) {
-      if (!SpeechRecognitionAPI) {
-        renderSpeechFeedback('error', {
-          mode,
-          message: '📱 目前瀏覽器不支援語音辨識。請改用 Chrome、Edge 或 iPhone／iPad 內建 Safari 開啟（若從 LINE 點開，請點右下角改用預設瀏覽器 Safari 或 Chrome 開啟喔！）。'
-        });
-        return;
-      }
-
       const currentWordObj = state.words[state.learnIndex];
       if (!currentWordObj || !currentWordObj.word) return;
 
@@ -3454,13 +4743,108 @@
         ? (currentWordObj.sentence || `This is ${targetWord}.`).trim()
         : targetWord;
 
-      // 先靜音喇叭，避免系統收進自己的發音
+      // 先靜音喇叭與舊回放，避免系統收進自己的聲音
       stopPhonemeAudio();
       cancelEnglishSpeech();
+      stopUserReplayAudio();
       stopSpeechPractice(true);
+      if (mode === 'word' && state.speechWeakChunks.length > 0) {
+        state.speechWeakChunks = [];
+        renderLearnMode();
+      }
 
       // 隱藏另一區的回饋框，保持畫面專注
       renderSpeechFeedback('hidden', { mode: mode === 'sentence' ? 'word' : 'sentence' });
+
+      // 若已設定本機 Gemini API Key → 走 16kHz WAV 真人耳 AI 老師模式（含音量條＋VAD 靜音自動停＋原音對比回放）
+      if (hasAiTeacherKey()) {
+        speechRecState.mode = mode;
+        speechRecState.isListening = true;
+        speechRecState.audioStarted = false;
+        speechRecState.audioStartedAt = 0;
+        speechRecState.isPointerHolding = isHolding;
+        speechRecState.targetText = targetText;
+        speechRecState.targetWord = targetWord;
+
+        setMicButtonUI(mode, 'starting');
+        renderSpeechFeedback('starting', { mode, targetText });
+
+        startWavRecording({
+          mode,
+          purpose: 'ai',
+          targetText,
+          onReady: () => {
+            speechRecState.audioStarted = true;
+            speechRecState.audioStartedAt = Date.now();
+            setMicButtonUI(mode, 'listening');
+            renderSpeechFeedback('listening', {
+              mode,
+              targetText,
+              tapMode: !speechRecState.isPointerHolding,
+              isWavMode: true,
+              showMeter: true
+            });
+          },
+          onFinished: async wavRes => {
+            speechRecState.isListening = false;
+            speechRecState.audioStarted = false;
+            setMicButtonUI(mode, 'idle');
+
+            if (!wavRes || !wavRes.valid) {
+              renderSpeechFeedback('error', {
+                mode,
+                message: '🤫 沒聽到聲音，再大聲一點喔！（不消耗 AI 次數）'
+              });
+              return;
+            }
+
+            setLatestUserRecording({
+              mode,
+              targetWord,
+              targetText,
+              wavBlob: wavRes.wavBlob,
+              wavUrl: wavRes.wavUrl,
+              wavBase64: wavRes.wavBase64,
+              durationSec: wavRes.durationSec
+            });
+
+            if (state.aiSpeechSettings.autoScore) {
+              await triggerGeminiEvaluationFromLatestRecording(mode, targetText, targetWord);
+            } else {
+              renderSpeechFeedback('preview_wav', {
+                mode,
+                targetText,
+                targetWord,
+                durationSec: wavRes.durationSec
+              });
+            }
+          }
+        }).catch(err => {
+          speechRecState.isListening = false;
+          speechRecState.audioStarted = false;
+          setMicButtonUI(mode, 'idle');
+          const msg = err && err.name === 'NotAllowedError'
+            ? '🔒 尚未允許麥克風權限！請在瀏覽器網址列允許使用麥克風（若從 LINE 點開，請改用 Safari 或 Chrome 開啟喔！）。'
+            : '🎙️ 無法開啟麥克風錄音，請確認麥克風裝置正常並允許權限後再試一次喔！';
+          renderSpeechFeedback('error', { mode, message: msg });
+        });
+        return;
+      }
+
+      // 無 API Key 訪客 → 基礎辨識模式（同時背景嘗試錄製免費 16kHz WAV 供原音對比，不衝突時自動啟用）
+      if (!SpeechRecognitionAPI) {
+        // 若瀏覽器不支援 SpeechRecognition 但支援錄音，仍提供免費原音對比錄音
+        if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+          startCompareOnlyWavPractice(mode);
+          showToast('此瀏覽器不支援免費語音辨識，已為你切換為「🎧 原音對比錄音」模式！', 'info');
+          return;
+        }
+        renderSpeechFeedback('error', {
+          mode,
+          message: '📱 目前瀏覽器不支援語音辨識。請改用 Chrome、Edge 或 iPhone／iPad 內建 Safari 開啟（若從 LINE 點開，請點右下角改用預設瀏覽器 Safari 或 Chrome 開啟喔！）。'
+        });
+        return;
+      }
 
       const rec = new SpeechRecognitionAPI();
       rec.lang = 'en-US';
@@ -3480,6 +4864,13 @@
       speechRecState.targetText = targetText;
       speechRecState.targetWord = targetWord;
 
+      // 在非 iOS 裝置上同步嘗試背景錄製 16kHz WAV 以提供即時免費回放（iOS Safari 避免與 SpeechRecognition 搶麥克風）
+      const isIOS = /iPad|iPhone|iPod/i.test(navigator.userAgent || '') ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (!isIOS && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+        startWavRecording({ mode, purpose: 'parallel_stt', targetText }).catch(() => {});
+      }
+
       // 先顯示「開啟麥克風中」，待實際收音啟動才亮紅燈避免手機搶拍吃掉首音
       setMicButtonUI(mode, 'starting');
       renderSpeechFeedback('starting', { mode, targetText });
@@ -3495,7 +4886,8 @@
           mode,
           targetText,
           heard: speechRecState.lastInterim,
-          tapMode: !speechRecState.isPointerHolding
+          tapMode: !speechRecState.isPointerHolding,
+          showMeter: wavRecState.isRecording
         });
       };
 
@@ -3534,7 +4926,8 @@
             mode,
             targetText,
             heard: speechRecState.lastInterim,
-            tapMode: !speechRecState.isPointerHolding
+            tapMode: !speechRecState.isPointerHolding,
+            showMeter: wavRecState.isRecording
           });
         }
       };
@@ -3542,6 +4935,9 @@
       rec.onerror = event => {
         if (speechRecState.recognition !== rec) return;
         speechRecState.gotFinalResult = true; // 避免 onend 再覆蓋錯誤提示
+        if (wavRecState.isRecording && wavRecState.purpose === 'parallel_stt') {
+          stopWavRecording(true);
+        }
         const errCode = event && event.error;
         if (errCode === 'aborted') return;
 
@@ -3595,11 +4991,16 @@
           } else if (interimFallback) {
             handleSpeechEvaluation([{ transcript: interimFallback, confidence: 0 }], mode, targetText, targetWord);
           } else {
+            if (wavRecState.isRecording && wavRecState.purpose === 'parallel_stt') {
+              stopWavRecording(true);
+            }
             renderSpeechFeedback('error', {
               mode,
               message: `🤫 還沒聽到你的聲音喔！等亮紅燈後再大聲唸出「${targetText}」試試看！`
             });
           }
+        } else if (wavRecState.isRecording && wavRecState.purpose === 'parallel_stt') {
+          stopWavRecording(true);
         }
       };
 
@@ -3607,6 +5008,9 @@
         rec.start();
       } catch (err) {
         clearTimeout(speechRecState.audioStartFallbackTimer);
+        if (wavRecState.isRecording && wavRecState.purpose === 'parallel_stt') {
+          stopWavRecording(true);
+        }
         speechRecState.recognition = null;
         speechRecState.isListening = false;
         speechRecState.audioStarted = false;
@@ -3821,9 +5225,13 @@
       document.getElementById('learnKK').textContent = item.kk;
       document.getElementById('learnSyllables').textContent = `音節：${item.syllables || item.word}`;
       const bestBadgeEl = document.getElementById('learnSpokenBestBadge');
+      const resetRecBtn = document.getElementById('resetWordSpokenRecordBtn');
       if (bestBadgeEl) {
         const curRec = getWordSpokenRecord(item.word);
         const curMastered = isWordMastered(item.word);
+        if (resetRecBtn) {
+          resetRecBtn.classList.toggle('hidden', !(curRec && curRec.stars >= 1));
+        }
         if (curRec && curRec.stars >= 1) {
           const starsVisual = '⭐'.repeat(curRec.stars);
           if (curMastered) {
@@ -3848,17 +5256,27 @@
       document.getElementById('learnSentenceEn').textContent = item.sentence || '';
       document.getElementById('learnSentenceZh').textContent = item.sentenceZh || '';
 
-      // 渲染互動字母色塊
+      // 渲染互動字母色塊（若 AI 老師標記 weakChunks，加上溫和橘色提醒標記）
       const chunksContainer = document.getElementById('chunksContainer');
       chunksContainer.innerHTML = '';
+      const weakSet = new Set(Array.isArray(state.speechWeakChunks) ? state.speechWeakChunks : []);
       item.chunks.forEach((chunk, idx) => {
         const isSelected = idx === state.selectedChunkIndex;
+        const isWeak = weakSet.has(String(chunk.letters || '').trim().toLowerCase());
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.dataset.chunkIndex = idx;
         btn.className =
-          'btn-3d min-w-[68px] sm:min-w-[82px] px-4 py-3 sm:py-4 rounded-3xl flex flex-col items-center justify-center transition-all cursor-pointer ' +
-          getChunkStyles(chunk.type, isSelected);
+          'relative btn-3d min-w-[68px] sm:min-w-[82px] px-4 py-3 sm:py-4 rounded-3xl flex flex-col items-center justify-center transition-all cursor-pointer ' +
+          getChunkStyles(chunk.type, isSelected) +
+          (isWeak ? ' ring-4 ring-orange-400/80 shadow-md' : '');
+
+        if (isWeak) {
+          const weakBadge = document.createElement('span');
+          weakBadge.className = 'absolute -top-2.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-black shadow-sm';
+          weakBadge.textContent = '💡加強';
+          btn.appendChild(weakBadge);
+        }
 
         const letterSpan = document.createElement('span');
         letterSpan.className = 'text-3xl sm:text-5xl font-black leading-none tracking-wide';
@@ -4415,6 +5833,7 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
       if (input && savedKey && !input.value) {
         input.value = savedKey;
       }
+      updateSpeechEngineUI();
     }
 
     function handleCopyAiPrompt() {
@@ -4691,12 +6110,15 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
             }
           }, 420);
         } else if (speechRecState.isListening && speechRecState.mode === mode) {
-          // 短按：切換為自動聽完停止，更新提示字
+          // 短按：切換為自動聽完停止，更新提示字並保留即時音量條
           renderSpeechFeedback('listening', {
             mode,
             targetText: speechRecState.targetText,
             heard: speechRecState.lastInterim,
-            tapMode: true
+            tapMode: true,
+            isWavMode: wavRecState.isRecording && wavRecState.purpose !== 'parallel_stt',
+            isCompareOnly: wavRecState.isRecording && wavRecState.purpose === 'compare_only',
+            showMeter: wavRecState.isRecording
           });
         }
       };
@@ -4725,12 +6147,91 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
       loadSpokenStarsFromStorage();
       loadQuizMasteredFromStorage();
       loadFavoriteListsFromStorage();
+      loadAiSpeechSettings();
       updateApiKeyStatusUI();
+      updateSpeechEngineUI();
       renderFavoriteQuickSelect();
       renderFavoriteListsPanel();
       renderLearnMode();
       initQuizSession();
       loadBuiltInWordDB();
+
+      // 學習卡片：清除目前單字口說紀錄（↺）
+      const resetWordRecBtn = document.getElementById('resetWordSpokenRecordBtn');
+      if (resetWordRecBtn) {
+        resetWordRecBtn.addEventListener('click', () => {
+          const curWord = state.words[state.learnIndex];
+          if (!curWord || !curWord.word) return;
+          playSfx('pop');
+          clearWordSpokenRecord(curWord.word);
+          state.speechWeakChunks = [];
+          renderSpeechFeedback('hidden', { mode: 'word' });
+          renderLearnMode();
+          showToast(`↺ 已清除「${curWord.word}」的口說紀錄，可以重新挑戰囉！`, 'info');
+        });
+      }
+
+      // 主畫面：AI 老師自動評分／手動送出切換鈕
+      const toggleAiAutoBtn = document.getElementById('toggleAiAutoModeBtn');
+      if (toggleAiAutoBtn) {
+        toggleAiAutoBtn.addEventListener('click', () => {
+          playSfx('pop');
+          state.aiSpeechSettings.autoScore = !state.aiSpeechSettings.autoScore;
+          saveAiSpeechSettings();
+          updateSpeechEngineUI();
+          showToast(
+            state.aiSpeechSettings.autoScore
+              ? '🤖 已切換：錄完音後自動請 AI 老師評分'
+              : '🎧 已切換：先自己聽原音對比，點按鈕再請 AI 評分（省額度）',
+            'info'
+          );
+        });
+      }
+
+      // 主畫面：開啟設定 Gemini API Key 啟用 AI 老師
+      const openAiSetupBtn = document.getElementById('openAiTeacherSetupBtn');
+      if (openAiSetupBtn) {
+        openAiSetupBtn.addEventListener('click', () => {
+          document.getElementById('openImportBtn').click();
+          const details = document.getElementById('apiKeyDetails');
+          if (details) {
+            details.open = true;
+            setTimeout(() => details.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+          }
+        });
+      }
+
+      // 管理視窗：AI 口說模型、自動／手動模式與每日額度重設
+      const modelSelectEl = document.getElementById('geminiSpeechModelSelect');
+      if (modelSelectEl) {
+        modelSelectEl.addEventListener('change', function () {
+          state.aiSpeechSettings.model = this.value;
+          saveAiSpeechSettings();
+          showToast(`🤖 AI 口說老師模型已切換為 ${this.value}`, 'info');
+        });
+      }
+      const autoModeSelectEl = document.getElementById('aiAutoModeSelect');
+      if (autoModeSelectEl) {
+        autoModeSelectEl.addEventListener('change', function () {
+          state.aiSpeechSettings.autoScore = this.value === 'auto';
+          saveAiSpeechSettings();
+          updateSpeechEngineUI();
+          showToast(
+            state.aiSpeechSettings.autoScore
+              ? '🤖 已設定：AI 老師自動評分'
+              : '🎧 已設定：先聽原音對比，手動再請 AI 評分',
+            'info'
+          );
+        });
+      }
+      const resetQuotaBtn = document.getElementById('resetAiQuotaBtn');
+      if (resetQuotaBtn) {
+        resetQuotaBtn.addEventListener('click', () => {
+          playSfx('pop');
+          resetAiSpeechDailyQuota();
+          showToast('🔄 今日 AI 評分次數已重設為 0 次！', 'success');
+        });
+      }
 
       const favoriteQuickSelect = document.getElementById('favoriteListQuickSelect');
       if (favoriteQuickSelect) {
