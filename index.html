@@ -98,6 +98,13 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+
+    /* 行動裝置彈窗單一捲動層（相容 dvh 與舊瀏覽器 vh fallback） */
+    .modal-scroll-body {
+      max-height: 85vh;
+      max-height: 85dvh;
+      -webkit-overflow-scrolling: touch;
+    }
   </style>
 </head>
 <body class="min-h-screen text-slate-800 selection:bg-amber-200 pb-12">
@@ -534,13 +541,13 @@
   <!-- ========================================== -->
   <div
     id="importModal"
-    class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+    class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
     role="dialog"
     aria-modal="true"
   >
-    <div class="bg-white w-full max-w-2xl rounded-[2rem] border-4 border-emerald-300 shadow-2xl overflow-hidden my-auto">
+    <div class="bg-white w-full max-w-2xl rounded-[2rem] border-4 border-emerald-300 shadow-2xl overflow-hidden my-auto flex flex-col">
       <!-- Modal 標題 -->
-      <div class="bg-emerald-500 px-5 sm:px-6 py-4 flex items-center justify-between text-white">
+      <div class="bg-emerald-500 px-5 sm:px-6 py-4 flex items-center justify-between text-white shrink-0">
         <div class="flex items-center gap-2">
           <span class="text-2xl">✨</span>
           <h3 class="text-xl font-black">家長單字庫管理</h3>
@@ -555,8 +562,8 @@
         </button>
       </div>
 
-      <!-- Modal 內容 -->
-      <div class="p-5 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+      <!-- Modal 內容（單一順暢捲動層，避免手機巢狀捲動衝突） -->
+      <div id="importModalBody" class="p-4 sm:p-6 space-y-5 modal-scroll-body overflow-y-auto overscroll-contain">
         <!-- 方法一：輸入英文單字，秒查內建 3,000 字庫 或 AI 自動建立 -->
         <div class="rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-200 p-4 sm:p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -672,8 +679,11 @@
             class="w-full px-4 py-2.5 rounded-2xl border-2 border-amber-300 focus:border-amber-500 focus:outline-none bg-white text-sm sm:text-base font-bold text-slate-800"
           />
           <div id="dbFilterSummary" class="text-xs font-bold text-amber-800/80 px-1"></div>
-          <div id="dbSearchResults" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+          <div id="dbSearchResults" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <!-- JS 動態顯示符合的內建單字 -->
+          </div>
+          <div id="dbPaginationBar" class="hidden flex flex-wrap items-center justify-center gap-2 pt-1">
+            <!-- JS 動態顯示「載入更多單字」與「一次展開全部」按鈕 -->
           </div>
         </div>
 
@@ -693,7 +703,7 @@
           <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
             可把不同單元或每週要考的單字存成 10 組關卡清單，點「▶️ 載入練習」或用主畫面的「📂 我的最愛清單」選單一秒切換！
           </p>
-          <div id="favoriteListsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1">
+          <div id="favoriteListsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <!-- JS 動態渲染 1～10 號最愛單字清單 -->
           </div>
         </div>
@@ -971,6 +981,7 @@
       builtInDbLoaded: false,
       dbFilterLevel: 'elementary', // 'elementary' | 'junior' | 'advanced' | 'all'
       dbFilterTopic: 'all',
+      dbVisibleLimit: 20,
       spokenMastered: new Set(),
       spokenRecords: {}, // { [wordLower]: { stars: 1..5, score: 60..100 } }
       quizMastered: new Set(),
@@ -1373,8 +1384,7 @@
       renderLearnMode();
       initQuizSession();
       if (closeModal) {
-        const modal = document.getElementById('importModal');
-        if (modal) modal.classList.add('hidden');
+        closeImportModal();
       }
       playSfx('pop');
       showToast(`已載入清單：《${slot.name}》（共 ${state.words.length} 個字）🚀`, 'success');
@@ -1687,6 +1697,7 @@
           btn.addEventListener('click', () => {
             playSfx('pop');
             state.dbFilterLevel = opt.id;
+            state.dbVisibleLimit = 20;
             renderDbFilterBars();
             renderDbSearchResults();
           });
@@ -1709,6 +1720,7 @@
           btn.addEventListener('click', () => {
             playSfx('pop');
             state.dbFilterTopic = opt.id;
+            state.dbVisibleLimit = 20;
             renderDbFilterBars();
             renderDbSearchResults();
           });
@@ -1774,13 +1786,32 @@
       return null;
     }
 
+    function openImportModal() {
+      const modal = document.getElementById('importModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+    }
+
+    function closeImportModal() {
+      const modal = document.getElementById('importModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+
     function renderDbSearchResults() {
       const container = document.getElementById('dbSearchResults');
       const summaryEl = document.getElementById('dbFilterSummary');
+      const paginationBar = document.getElementById('dbPaginationBar');
       if (!container) return;
       if (state.builtInDbList.length === 0) {
         container.innerHTML = '';
         if (summaryEl) summaryEl.textContent = '';
+        if (paginationBar) {
+          paginationBar.innerHTML = '';
+          paginationBar.classList.add('hidden');
+        }
         return;
       }
 
@@ -1788,6 +1819,7 @@
       const activeSet = new Set(state.words.map(w => w.word.toLowerCase()));
       const filteredPool = getFilteredBuiltInWords(false);
 
+      // 不再使用 60 筆提早截斷，完整計算所有符合單字以確保總數與分頁 100% 準確
       const searchInPool = pool => {
         const prefixHits = [];
         const otherHits = [];
@@ -1800,29 +1832,31 @@
           } else if (wLow.includes(query) || zhLow.includes(query) || tpLow.includes(query)) {
             otherHits.push(item);
           }
-          if (prefixHits.length + otherHits.length >= 60) break;
         }
         return [...prefixHits, ...otherHits];
       };
 
-      let matches = [];
-      if (!query) {
-        const notAdded = filteredPool.filter(w => !activeSet.has(w.word.toLowerCase()));
-        matches = (notAdded.length >= 16 ? notAdded : filteredPool).slice(0, 24);
-      } else {
-        matches = searchInPool(filteredPool).slice(0, 30);
-      }
+      const allMatches = query ? searchInPool(filteredPool) : filteredPool;
+      const totalCount = allMatches.length;
+      const visibleMatches = allMatches.slice(0, state.dbVisibleLimit);
+      const shownCount = visibleMatches.length;
+      const remainingCount = Math.max(0, totalCount - shownCount);
 
       if (summaryEl) {
         const lvLabel = DB_LEVEL_OPTIONS.find(o => o.id === state.dbFilterLevel)?.label || '全部';
         const tpLabel = DB_TOPIC_OPTIONS.find(o => o.id === state.dbFilterTopic)?.label || '全部主題';
         summaryEl.textContent = query
-          ? `目前條件（${lvLabel} ／ ${tpLabel}）找到 ${matches.length} 筆符合「${query}」`
-          : `目前分類（${lvLabel} ／ ${tpLabel}）共有 ${filteredPool.length.toLocaleString()} 個單字`;
+          ? `目前條件（${lvLabel} ／ ${tpLabel}）搜尋「${query}」：已顯示 ${shownCount.toLocaleString()} / 共 ${totalCount.toLocaleString()} 個單字`
+          : `目前分類（${lvLabel} ／ ${tpLabel}）：已顯示 ${shownCount.toLocaleString()} / 共 ${totalCount.toLocaleString()} 個單字`;
       }
 
       container.innerHTML = '';
-      if (matches.length === 0) {
+      if (paginationBar) {
+        paginationBar.innerHTML = '';
+        paginationBar.classList.add('hidden');
+      }
+
+      if (totalCount === 0) {
         // 若篩選條件內找不到，但全庫 3,000 字找得到，提供一鍵切到「全部」查看！
         const globalMatches = query ? searchInPool(state.builtInDbList) : [];
         if (globalMatches.length > 0 && (state.dbFilterLevel !== 'all' || state.dbFilterTopic !== 'all')) {
@@ -1839,6 +1873,7 @@
             swBtn.addEventListener('click', () => {
               state.dbFilterLevel = 'all';
               state.dbFilterTopic = 'all';
+              state.dbVisibleLimit = 20;
               renderDbFilterBars();
               renderDbSearchResults();
             });
@@ -1850,25 +1885,30 @@
         return;
       }
 
-      matches.forEach(item => {
+      visibleMatches.forEach(item => {
         const alreadyIn = activeSet.has(item.word.toLowerCase());
         const lvBadge = getLevelShortBadge(item.level);
         const lvHtml = lvBadge
           ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${lvBadge.cls} shrink-0">${lvBadge.text}</span>`
           : '';
+        const kkHtml = item.kk
+          ? `<span class="font-bold text-purple-600">${escapeHtml(item.kk)}</span>`
+          : '';
         const card = document.createElement('div');
-        card.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white border border-amber-200 shadow-sm';
+        card.className = 'flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white border border-amber-200 shadow-sm';
         card.innerHTML = `
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5">
-              <span>${escapeHtml(sanitizeEmoji(item.emoji))}</span>
-              <span class="font-black text-slate-800 truncate">${escapeHtml(item.word)}</span>
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="shrink-0 text-base leading-none">${escapeHtml(sanitizeEmoji(item.emoji))}</span>
+              <span class="font-black text-slate-800 text-sm sm:text-base break-words leading-snug">${escapeHtml(item.word)}</span>
               ${lvHtml}
-              <span class="text-xs font-bold text-purple-600 truncate">${escapeHtml(item.kk || '')}</span>
             </div>
-            <div class="text-xs font-medium text-slate-500 truncate">${escapeHtml(item.chinese || '')}</div>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-snug">
+              <span class="font-medium text-slate-600">${escapeHtml(item.chinese || '')}</span>
+              ${kkHtml}
+            </div>
           </div>
-          <button type="button" class="shrink-0 px-2.5 py-1.5 rounded-xl font-bold text-xs transition-all ${
+          <button type="button" class="shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-xl font-bold text-xs transition-all ${
             alreadyIn
               ? 'bg-emerald-100 text-emerald-700 cursor-default'
               : 'bg-amber-400 hover:bg-amber-500 text-slate-900'
@@ -1884,6 +1924,37 @@
         }
         container.appendChild(card);
       });
+
+      // 分頁載入更多按鈕（只要還有未顯示單字就顯示；剩餘 <= 80 時附一鍵展開全部）
+      if (paginationBar && remainingCount > 0) {
+        paginationBar.classList.remove('hidden');
+        const nextBatch = Math.min(20, remainingCount);
+        const moreBtn = document.createElement('button');
+        moreBtn.id = 'dbLoadMoreBtn';
+        moreBtn.type = 'button';
+        moreBtn.className = 'btn-3d px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-xs sm:text-sm border-b-2 border-amber-600 shadow-sm';
+        moreBtn.textContent = `👇 再顯示 ${nextBatch} 個單字（還有 ${remainingCount.toLocaleString()} 個）`;
+        moreBtn.addEventListener('click', () => {
+          playSfx('pop');
+          state.dbVisibleLimit += 20;
+          renderDbSearchResults();
+        });
+        paginationBar.appendChild(moreBtn);
+
+        if (remainingCount <= 80) {
+          const expandAllBtn = document.createElement('button');
+          expandAllBtn.id = 'dbExpandAllBtn';
+          expandAllBtn.type = 'button';
+          expandAllBtn.className = 'px-3.5 py-2 rounded-2xl bg-white hover:bg-amber-100 text-amber-800 border-2 border-amber-300 font-black text-xs sm:text-sm transition-all';
+          expandAllBtn.textContent = `📂 一次展開全部（${totalCount} 字）`;
+          expandAllBtn.addEventListener('click', () => {
+            playSfx('pop');
+            state.dbVisibleLimit = totalCount;
+            renderDbSearchResults();
+          });
+          paginationBar.appendChild(expandAllBtn);
+        }
+      }
     }
 
     function handleRandomAddFromDb() {
@@ -4118,7 +4189,7 @@
         initQuizSession();
 
         textarea.value = '';
-        document.getElementById('importModal').classList.add('hidden');
+        closeImportModal();
         showToast(`成功匯入 ${validWords.length} 個單字並儲存！🎉`, 'success');
       } catch (err) {
         errEl.textContent = '格式有誤：' + err.message;
@@ -4283,7 +4354,7 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
       if (missingWords.length === 0) {
         inputEl.value = '';
         statusEl.className = 'hidden';
-        document.getElementById('importModal').classList.add('hidden');
+        closeImportModal();
         showToast(`⚡ 已從內建字庫秒速加入：${instantHits.map(w => w.word).join('、')}！`, 'success');
         speakEnglish(state.words[state.learnIndex].word, document.getElementById('speakWordBtn'));
         return;
@@ -4372,7 +4443,7 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
 
         inputEl.value = '';
         statusEl.className = 'hidden';
-        document.getElementById('importModal').classList.add('hidden');
+        closeImportModal();
         showToast(`成功加入 ${allAddedNames.join('、')}！🎉`, 'success');
         speakEnglish(state.words[state.learnIndex].word, document.getElementById('speakWordBtn'));
       } catch (err) {
@@ -4653,6 +4724,7 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
         state.resetConfirmPending = false;
         state.favoriteOverwritePendingId = null;
         state.favoriteEditingId = null;
+        state.dbVisibleLimit = 20;
         document.getElementById('resetDefaultBtn').textContent = '♻️ 還原預設 5 個單字';
         document.getElementById('importErrorMsg').classList.add('hidden');
         document.getElementById('aiStatusMsg').className = 'hidden';
@@ -4660,7 +4732,9 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
         updateBuiltInDbUI();
         renderFavoriteListsPanel();
         renderModalWordList();
-        modal.classList.remove('hidden');
+        openImportModal();
+        const modalBody = document.getElementById('importModalBody');
+        if (modalBody) modalBody.scrollTop = 0;
         setTimeout(() => document.getElementById('quickWordInput').focus(), 80);
       });
 
@@ -4675,7 +4749,10 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
 
       const dbSearchInput = document.getElementById('dbSearchInput');
       if (dbSearchInput) {
-        dbSearchInput.addEventListener('input', renderDbSearchResults);
+        dbSearchInput.addEventListener('input', () => {
+          state.dbVisibleLimit = 20;
+          renderDbSearchResults();
+        });
       }
       const dbRandomAddBtn = document.getElementById('dbRandomAddBtn');
       if (dbRandomAddBtn) {
@@ -4709,12 +4786,16 @@ ${JSON.stringify(SAMPLE_IMPORT_JSON, null, 2)}
         );
       });
 
-      document.getElementById('closeImportBtn').addEventListener('click', () => {
-        modal.classList.add('hidden');
-      });
+      document.getElementById('closeImportBtn').addEventListener('click', closeImportModal);
 
       modal.addEventListener('click', e => {
-        if (e.target === modal) modal.classList.add('hidden');
+        if (e.target === modal) closeImportModal();
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+          closeImportModal();
+        }
       });
 
       document.getElementById('copySampleBtn').addEventListener('click', () => {
