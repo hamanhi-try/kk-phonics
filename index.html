@@ -2030,16 +2030,35 @@
      * ============================================================
      */
     let cachedEnVoice = null;
+    let activeUtterance = null;
+    let speechSpeakToken = 0;
+    let speechSpeakTimer = null;
+    let speechWatchdogTimer = null;
+    let activeSpeechBtn = null;
+
+    function normalizeVoiceLang(lang) {
+      return String(lang || '').replace(/_/g, '-').toLowerCase();
+    }
 
     function pickUsEnglishVoice() {
       if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
-      // 優先選擇清晰的美式英語 (en-US) 語音
-      const preferred =
-        voices.find(v => v.lang === 'en-US' && /Google US English|Samantha|Alex|Microsoft Aria|Microsoft Jenny/i.test(v.name)) ||
-        voices.find(v => v.lang === 'en-US') ||
-        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en'));
-      return preferred || null;
+      if (voices.length === 0) return null;
+
+      const isEnUS = v => normalizeVoiceLang(v.lang) === 'en-us';
+      const isEn = v => normalizeVoiceLang(v.lang).startsWith('en');
+      const isPreferredName = v => /Samantha|Alex|Aaron|Nicky|Ava|Allison|Microsoft Zira|Microsoft David|Microsoft Mark|Google US English/i.test(v.name || '');
+
+      // 優先選擇本機離線可用 (localService) 的美式英語語音，避免雲端語音 (Google US English / Online) 在手機或網路波動時靜音卡死
+      return (
+        voices.find(v => v.localService && isEnUS(v) && isPreferredName(v)) ||
+        voices.find(v => v.localService && isEnUS(v)) ||
+        voices.find(v => isEnUS(v) && isPreferredName(v)) ||
+        voices.find(v => isEnUS(v)) ||
+        voices.find(v => v.localService && isEn(v)) ||
+        voices.find(v => isEn(v)) ||
+        null
+      );
     }
 
     if ('speechSynthesis' in window) {
@@ -2048,34 +2067,168 @@
       };
     }
 
+    function cancelEnglishSpeech() {
+      speechSpeakToken += 1;
+      clearTimeout(speechSpeakTimer);
+      clearTimeout(speechWatchdogTimer);
+      speechSpeakTimer = null;
+      speechWatchdogTimer = null;
+      if (activeSpeechBtn) {
+        activeSpeechBtn.classList.remove('speaking-pulse');
+        activeSpeechBtn = null;
+      }
+      if ('speechSynthesis' in window) {
+        try {
+          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (err) {
+          // 忽略取消語音時的瀏覽器例外
+        }
+      }
+    }
+
     function speakEnglish(text, triggerBtn = null, rateOverride = null) {
+      const cleanText = String(text || '').trim();
+      if (!cleanText) return;
+
       stopPhonemeAudio();
       if (speechRecState.isListening) stopSpeechPractice(true);
       if (!('speechSynthesis' in window)) {
-        showToast('你的瀏覽器不支援語音朗讀功能喔！', 'error');
+        showToast('🔇 你的瀏覽器不支援語音朗讀功能，請改用 Safari 或 Chrome 開啟喔！', 'error');
         return;
       }
+
+      const synth = window.speechSynthesis;
+      speechSpeakToken += 1;
+      const myToken = speechSpeakToken;
+      clearTimeout(speechSpeakTimer);
+      clearTimeout(speechWatchdogTimer);
+      speechSpeakTimer = null;
+      speechWatchdogTimer = null;
+      if (activeSpeechBtn) {
+        activeSpeechBtn.classList.remove('speaking-pulse');
+        activeSpeechBtn = null;
+      }
+
+      if (triggerBtn) {
+        activeSpeechBtn = triggerBtn;
+        triggerBtn.classList.add('speaking-pulse');
+      }
+
+      const rate = rateOverride !== null ? rateOverride : state.speechRate;
+
+      const doSpeak = (useCustomVoice, isRetry = false) => {
+        if (myToken !== speechSpeakToken) return;
+        try {
+          if (synth.paused) {
+            synth.resume();
+          }
+
+          const utter = new SpeechSynthesisUtterance(cleanText);
+          utter.lang = 'en-US';
+          utter.rate = rate;
+          utter.pitch = 1.05; // 稍微活潑清晰
+          utter.volume = 1.0;
+
+          let voiceUsed = null;
+          if (useCustomVoice) {
+            if (!cachedEnVoice) {
+              cachedEnVoice = pickUsEnglishVoice();
+            }
+            if (cachedEnVoice) {
+              utter.voice = cachedEnVoice;
+              voiceUsed = cachedEnVoice;
+            }
+          }
+
+          // 保留全域參考，避免 Chrome / Safari 垃圾回收導致語音中斷或無聲
+          activeUtterance = utter;
+
+          let hasStarted = false;
+          let hasFinished = false;
+
+          const finishUI = () => {
+            if (hasFinished) return;
+            hasFinished = true;
+            clearTimeout(speechWatchdogTimer);
+            speechWatchdogTimer = null;
+            if (myToken === speechSpeakToken && triggerBtn) {
+              triggerBtn.classList.remove('speaking-pulse');
+              if (activeSpeechBtn === triggerBtn) activeSpeechBtn = null;
+            }
+          };
+
+          const retryWithoutVoiceOrWarn = () => {
+            if (hasFinished || myToken !== speechSpeakToken) return;
+            if (!isRetry && voiceUsed) {
+              // 若指定語音（例如雲端語音）靜音失敗，自動改用系統預設 en-US 重試一次
+              cachedEnVoice = null;
+              try { synth.cancel(); } catch (e) {}
+              speechSpeakTimer = setTimeout(() => doSpeak(false, true), 60);
+              return;
+            }
+            finishUI();
+            const isLineInApp = /Line\//i.test(navigator.userAgent || '');
+            showToast(
+              isLineInApp
+                ? '🔇 LINE 內建瀏覽器不支援發音！請點右下角改用 Safari 或 Chrome 開啟喔！'
+                : '🔇 語音引擎沒有回應！請確認手機媒體音量已開啟（iPhone 請關閉靜音鍵），或重新整理後再試！',
+              'error'
+            );
+          };
+
+          utter.onstart = () => {
+            hasStarted = true;
+            clearTimeout(speechWatchdogTimer);
+            speechWatchdogTimer = null;
+          };
+
+          utter.onend = () => {
+            finishUI();
+          };
+
+          utter.onerror = evt => {
+            const errCode = evt && evt.error;
+            if (errCode === 'canceled' || errCode === 'interrupted') {
+              finishUI();
+              return;
+            }
+            retryWithoutVoiceOrWarn();
+          };
+
+          // 防呆看門狗：偵測雲端語音卡死或內建瀏覽器無聲，自動切換系統預設語音重試或提示使用者
+          clearTimeout(speechWatchdogTimer);
+          speechWatchdogTimer = setTimeout(() => {
+            if (hasStarted || hasFinished || myToken !== speechSpeakToken) return;
+            if (!isRetry && voiceUsed) {
+              retryWithoutVoiceOrWarn();
+            } else if (!synth.speaking) {
+              retryWithoutVoiceOrWarn();
+            }
+          }, isRetry ? 1400 : 1100);
+
+          synth.speak(utter);
+          if (synth.paused) {
+            synth.resume();
+          }
+        } catch (err) {
+          console.error('語音播放錯誤：', err);
+          if (myToken === speechSpeakToken && triggerBtn) {
+            triggerBtn.classList.remove('speaking-pulse');
+          }
+        }
+      };
+
       try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = 'en-US';
-        utter.rate = rateOverride !== null ? rateOverride : state.speechRate;
-        utter.pitch = 1.05; // 稍微活潑清晰
-
-        if (!cachedEnVoice) {
-          cachedEnVoice = pickUsEnglishVoice();
+        // 僅在正在朗讀或排隊時才 cancel 並稍等 50ms（避開 Chrome / Android 同步 cancel+speak 靜音 Bug）；
+        // 閒置時直接同步 speak() 以保留 iOS Safari 點擊手勢授權
+        if (synth.speaking || synth.pending) {
+          synth.cancel();
+          speechSpeakTimer = setTimeout(() => doSpeak(true, false), 50);
+        } else {
+          doSpeak(true, false);
         }
-        if (cachedEnVoice) {
-          utter.voice = cachedEnVoice;
-        }
-
-        if (triggerBtn) {
-          triggerBtn.classList.add('speaking-pulse');
-          utter.onend = () => triggerBtn.classList.remove('speaking-pulse');
-          utter.onerror = () => triggerBtn.classList.remove('speaking-pulse');
-        }
-
-        window.speechSynthesis.speak(utter);
       } catch (err) {
         console.error('語音播放錯誤：', err);
       }
@@ -2397,9 +2550,7 @@
     function playPhonemeAudioSequence(audioKeys, triggerBtn = null, onFallback = null) {
       stopPhonemeAudio();
       if (speechRecState.isListening) stopSpeechPractice(true);
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      cancelEnglishSpeech();
       if (!audioKeys || audioKeys.length === 0) {
         if (onFallback) onFallback();
         return;
@@ -3305,9 +3456,7 @@
 
       // 先靜音喇叭，避免系統收進自己的發音
       stopPhonemeAudio();
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      cancelEnglishSpeech();
       stopSpeechPractice(true);
 
       // 隱藏另一區的回饋框，保持畫面專注
